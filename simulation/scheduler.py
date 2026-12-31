@@ -1,0 +1,273 @@
+"""单包调度器：逐跳执行、交换机二层转发、TTL 只减一次、分片由协议模块回调。"""
+
+from __future__ import annotations
+
+from typing import List, Optional, Tuple
+
+from engine.routing.graph import switch_port_towards
+from engine.routing.routing import lookup
+from models import Device, Interface, Topology
+
+
+class Scheduler:
+    def __init__(self, topology: Topology, protocol=None, hop_limit: int = 32) -> None:
+        self.topology = topology
+        self.protocol = protocol
+        self.hop_limit = hop_limit
+        self.events: List[dict] = []
+        self.snapshots: List[dict] = []
+        self.path: List[str] = []
+        self.reason = ""
+        self.ttl_left = 0
+        self._clock = 0
+        self._packet_index = 0
+        self._device_id = ""
+        self._ttl = 0
+
+    def run(self, task: dict) -> dict:
+        self.events, self.snapshots = [], []
+        self.path, self.reason, self.ttl_left = [], "", 0
+        self._clock, self._packet_index = 0, 0
+
+        src = str(task["src"])
+        dst = str(task["dst"])
+        ttl = int(task.get("ttl", 64))
+        header = int(task.get("header_length", 20))
+        payload = int(task.get("payload_length", 60))
+        df = bool(task.get("df", False))
+
+        device, interface = self.topology.locate(src)
+        packet_id = self._next_packet_id()
+        size = header + payload
+        self.path = [device.device_id]
+        self.ttl_left = ttl
+        self._device_id, self._ttl = device.device_id, ttl
+        self._emit("START", packet_id, before={},
+                   after={"ttl": ttl, "total_length": size, "dst": dst},
+                   reason="源端封装后发出",
+                   detail=f"{device.device_id} 从 {interface.name} 发出，目的 {dst}，总长 {size} B，TTL {ttl}")
+        ok = self._walk(device, dst, packet_id, ttl, size, header, df, 0)
+        if not self.reason:
+            self.reason = "已完成" if ok else "未完成"
+        return {
+            "ok": ok,
+            "reason": self.reason,
+            "path": self.path,
+            "ttl_left": self.ttl_left,
+            "events": self.events,
+            "snapshots": self.snapshots,
+        }
+
+    def _walk(self, device: Device, dst: str, packet_id: str, ttl: int,
+              size: int, header: int, df: bool, depth: int) -> bool:
+        self._device_id, self._ttl = device.device_id, ttl
+
+        owner = device.interface_holding(dst)
+        if owner is not None:
+            self._emit("DELIVER", packet_id, before={"ttl": ttl}, after={"ttl": ttl},
+                       reason="目的地址是本机接口",
+                       detail=f"{dst} 是 {device.device_id} 的 {owner.name}，报文交付本机")
+            self.reason, self.ttl_left = "目的主机已收到", ttl
+            return True
+
+        if depth >= self.hop_limit:
+            self._emit("HOP_LIMIT", packet_id, reason="超过跳数上限",
+                       detail=f"超过 {self.hop_limit} 跳，停止推演")
+            self.reason, self.ttl_left = "超过跳数上限", ttl
+            return False
+
+        decision = lookup(device, dst)
+        self._emit("ROUTE_LOOKUP", packet_id,
+                   route_id=decision.winner.route_id if decision.winner else None,
+                   before={"dst": dst}, after={"candidates": len(decision.candidates)},
+                   reason=decision.summary(),
+                   detail=f"{device.device_id} 逐条比较 {len(decision.candidates)} 条路由",
+                   candidates=[item.to_dict() for item in decision.candidates])
+        if decision.winner is None or decision.egress is None:
+            self._emit("UNREACHABLE", packet_id, icmp={"type": 3, "code": 0},
+                       reason="没有可用路由", detail=f"{device.device_id} 无路由可达 {dst}")
+            self.reason, self.ttl_left = "目的网络不可达", ttl
+            return False
+
+        route = decision.winner
+        egress = decision.egress
+        target = dst if route.direct else route.next_hop
+        self._emit("ROUTE_SELECT", packet_id, route_id=route.route_id,
+                   before={"route_id": None},
+                   after={"route_id": route.route_id, "next_hop": route.next_hop,
+                          "out_interface_id": egress.interface_id, "mtu": egress.mtu},
+                   reason=f"前缀 {route.prefix_length} 最长且管理距离/度量最优",
+                   detail=decision.summary())
+
+        owners = self.topology.owners(target)
+        if not owners:
+            self._emit("ARP_UNRESOLVED", packet_id, reason="链路层地址无法解析",
+                       detail=f"{target} 没有任何接口应答")
+            self.reason, self.ttl_left = "下一跳不可达（ARP 未解析）", ttl
+            return False
+        if len(owners) > 1:
+            names = ",".join(item[0].device_id for item in owners)
+            self._emit("AMBIGUOUS_NEXT_HOP", packet_id, reason="下一跳地址歧义",
+                       detail=f"{target} 同时属于 {names}，无法唯一定位，中止本次转发")
+            self.reason, self.ttl_left = "下一跳地址歧义", ttl
+            return False
+        next_device, next_interface = owners[0]
+        self._emit("ARP_RESOLVE", packet_id, reason="按下一跳查 MAC",
+                   after={"target": target, "mac": next_interface.mac},
+                   detail=f"解析 {target} 的 MAC {next_interface.mac}")
+
+        if device.type in ("router", "firewall"):
+            ttl -= 1
+            self._ttl = ttl
+            self._emit("TTL_DECREMENT", packet_id, before={"ttl": ttl + 1}, after={"ttl": ttl},
+                       reason="路由器转发前 TTL 减 1",
+                       detail=f"{device.device_id} 把 TTL 从 {ttl + 1} 减为 {ttl}")
+            if ttl <= 0:
+                self._emit("TTL_EXPIRED", packet_id, icmp={"type": 11, "code": 0},
+                           before={"ttl": 0}, after={"ttl": 0},
+                           reason="TTL 归零", detail="丢弃报文并回 ICMP 超时 11/0")
+                self.reason, self.ttl_left = "TTL 超时", 0
+                return False
+
+        if size > egress.mtu:
+            return self._split(device, egress, dst, next_interface.mac,
+                               packet_id, ttl, size, header, df, depth)
+
+        self._device_id, self._ttl = device.device_id, ttl
+        self._emit("FORWARD", packet_id, route_id=route.route_id,
+                   before={"ttl": ttl}, after={"ttl": ttl},
+                   reason="按出接口转发",
+                   detail=f"从 {egress.interface_id} 发出，交给 {target}（MTU {egress.mtu}）",
+                   egress=egress.interface_id, next_hop=target, mtu=egress.mtu,
+                   total_length=size)
+        hop = self._l2_hop(device, egress, next_interface.mac, packet_id)
+        if hop is None:
+            return False
+        return self._walk(hop[0], dst, packet_id, ttl, size, header, df, depth + 1)
+
+    def _l2_hop(self, device: Device, egress: Interface, dest_mac: str,
+                packet_id: str) -> Optional[Tuple[Device, str]]:
+        peer_device, peer_interface, _ = self.topology.peer(device.device_id, egress.interface_id)
+        self._append(peer_device.device_id)
+        ingress = peer_interface.interface_id
+        guard = 0
+        while peer_device.is_switch:
+            guard += 1
+            if guard > self.hop_limit:
+                self._emit("LOOP_DETECTED", packet_id, reason="二层链路成环",
+                           detail="交换机转发层数超过上限")
+                self.reason, self.ttl_left = "检测到二层环路", 0
+                return None
+            port = switch_port_towards(self.topology, peer_device.device_id, ingress, dest_mac)
+            if port is None:
+                ports = [item for item in peer_device.interfaces
+                         if item.interface_id != ingress and item.enabled]
+                if len(ports) != 1:
+                    self._emit("SWITCH_FLOOD_DROP", packet_id, reason="MAC 表未命中且无法确定端口",
+                               detail=f"{peer_device.device_id} 不知道 {dest_mac} 在哪个端口")
+                    self.reason, self.ttl_left = "交换机无法确定出端口", 0
+                    return None
+                port = ports[0]
+                self._emit("SWITCH_FLOOD", packet_id, reason="MAC 表未命中，向其余端口洪泛",
+                           detail=f"{peer_device.device_id} 未知 {dest_mac}，从 {port.name} 送出",
+                           egress=port.interface_id)
+            switch_id = peer_device.device_id
+            self._device_id = switch_id
+            self._emit("SWITCH_FORWARD", packet_id, reason="交换机按目的 MAC 转发，不改 TTL",
+                       before={"ttl": self._ttl}, after={"ttl": self._ttl},
+                       detail=f"{switch_id} 从 {ingress} 收到，从 {port.name} 送出",
+                       ingress=ingress, egress=port.interface_id)
+            peer_device, peer_interface, _ = self.topology.peer(switch_id, port.interface_id)
+            self._append(peer_device.device_id)
+            ingress = peer_interface.interface_id
+        if peer_device.device_id in self.path[:-1]:
+            self._emit("LOOP_DETECTED", packet_id, reason="报文再次进入同一设备",
+                       detail=f"再次进入 {peer_device.device_id}，判定为环路")
+            self.reason, self.ttl_left = "检测到环路", 0
+            return None
+        return peer_device, ingress
+
+    def _split(self, device: Device, egress: Interface, dst: str, dest_mac: str,
+               packet_id: str, ttl: int, size: int, header: int, df: bool, depth: int) -> bool:
+        if df:
+            self._emit("FRAGMENT_BLOCKED", packet_id, icmp={"type": 3, "code": 4},
+                       reason="需要分片但 DF=1",
+                       detail=f"报文 {size} B 超过出接口 MTU {egress.mtu}，DF=1 时丢弃并回 ICMP 3/4",
+                       mtu=egress.mtu, total_length=size)
+            self.reason, self.ttl_left = "需要分片但禁止分片", ttl
+            return False
+        if self.protocol is None:
+            self._emit("FRAGMENT_REQUIRED", packet_id, reason="等待协议模块处理分片",
+                       detail=f"报文 {size} B 超过出接口 MTU {egress.mtu}，需由协议模块分片",
+                       mtu=egress.mtu, total_length=size)
+            self.reason, self.ttl_left = "需要分片（未接入协议模块）", ttl
+            return False
+
+        outcome = self.protocol.fragment(payload_length=size - header, header_length=header,
+                                         mtu=egress.mtu, df=df, packet_id=packet_id)
+        if outcome.get("blocked"):
+            self._emit("FRAGMENT_BLOCKED", packet_id, icmp=outcome.get("icmp", {"type": 3, "code": 4}),
+                       reason="协议模块判定不可分片", detail="按协议模块结果丢弃",
+                       mtu=egress.mtu, total_length=size)
+            self.reason, self.ttl_left = "需要分片但禁止分片", ttl
+            return False
+
+        fragments = outcome.get("fragments", [])
+        self._emit("FRAGMENT_SPLIT", packet_id, before={"total_length": size},
+                   after={"count": len(fragments), "mtu": egress.mtu},
+                   reason="按出口 MTU 分片",
+                   detail=f"在 {device.device_id} 的 {egress.interface_id} 分为 {len(fragments)} 片",
+                   fragments=fragments)
+
+        all_ok = True
+        base_path = list(self.path)
+        for fragment in fragments:
+            sub_id = str(fragment["packet_id"])
+            sub_size = int(fragment["total_length"])
+            self.path = list(base_path)
+            self._ttl = ttl
+            self._device_id = device.device_id
+            self._emit("FORWARD", sub_id, before={"ttl": ttl}, after={"ttl": ttl},
+                       reason="按出接口转发子片",
+                       detail=(f"偏移 {fragment['offset']} 的子片从 {egress.interface_id} 发出，"
+                               f"总长 {sub_size} B"),
+                       egress=egress.interface_id, next_hop=dst, mtu=egress.mtu,
+                       total_length=sub_size, offset=fragment["offset"], mf=fragment["mf"])
+            hop = self._l2_hop(device, egress, dest_mac, sub_id)
+            if hop is None:
+                all_ok = False
+                continue
+            all_ok = self._walk(hop[0], dst, sub_id, ttl, sub_size, header, df, depth + 1) and all_ok
+        return all_ok
+
+    def _append(self, device_id: str) -> None:
+        if not self.path or self.path[-1] != device_id:
+            self.path.append(device_id)
+
+    def _next_packet_id(self) -> str:
+        self._packet_index += 1
+        return f"P{self._packet_index}"
+
+    def _emit(self, kind: str, packet_id: str, **fields) -> dict:
+        self._clock += 1
+        event = {
+            "seq": len(self.events) + 1,
+            "time_ms": self._clock,
+            "type": kind,
+            "device_id": self._device_id,
+            "packet_id": packet_id,
+        }
+        event.update({key: value for key, value in fields.items() if value is not None})
+        event.setdefault("route_id", None)
+        event.setdefault("before", {})
+        event.setdefault("after", {})
+        self.events.append(event)
+        self.snapshots.append({
+            "seq": event["seq"],
+            "device_id": self._device_id,
+            "packet_id": packet_id,
+            "ttl": self._ttl,
+            "path": list(self.path),
+            "type": kind,
+        })
+        return event
