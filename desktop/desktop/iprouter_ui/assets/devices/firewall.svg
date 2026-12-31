@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="firewall-body" x1="15" y1="5" x2="49" y2="61" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F87171"/>
+      <stop offset=".5" stop-color="#EF4444"/>
+      <stop offset="1" stop-color="#B91C1C"/>
+    </linearGradient>
+  </defs>
+  <path d="M32 5 10 12v15c0 14 10.5 24.5 22 30 11.5-5.5 22-16 22-30V12L32 5Z" fill="url(#firewall-body)"/>
+  <g fill="none" stroke="#FFF1F2" stroke-width="2.2" stroke-linecap="round" opacity=".94">
+    <path d="M16 21h32M13 30h38M16 39h32M21 47h22"/>
+    <path d="M23 16v5M41 16v5"/>
+    <path d="M19 21v9M31 21v9M43 21v9"/>
+    <path d="M24 30v9M40 30v9"/>
+    <path d="M27 39v8M37 39v8"/>
+  </g>
+</svg>

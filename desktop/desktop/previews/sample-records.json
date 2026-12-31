@@ -1,0 +1,61 @@
+{
+  "export_type": "a07_offline_exercise_sample",
+  "is_real_grade": false,
+  "backend": "D07 not connected",
+  "notice": "判分仅为离线样式演示；真实作答、成绩与解析由 D07 接口接入",
+  "exported_at": "2026-12-30T13:21:02+00:00",
+  "records": [
+    {
+      "question_id": "Q01",
+      "topic": "IP 分片",
+      "selected": "A",
+      "selected_text": "1500、1500、1000 B",
+      "correct_answer": "B",
+      "correct": false,
+      "points_awarded_sample": 0,
+      "points_possible": 10,
+      "submitted_at": "2026-12-30T13:21:00+00:00",
+      "real_grade": false,
+      "backend": "D07 not connected"
+    },
+    {
+      "question_id": "Q01",
+      "topic": "IP 分片",
+      "selected": "B",
+      "selected_text": "1480、1480、1040 B",
+      "correct_answer": "B",
+      "correct": true,
+      "points_awarded_sample": 10,
+      "points_possible": 10,
+      "submitted_at": "2026-12-30T13:21:00+00:00",
+      "real_grade": false,
+      "backend": "D07 not connected"
+    },
+    {
+      "question_id": "Q03",
+      "topic": "ICMP 差错",
+      "selected": "A",
+      "selected_text": "分片后继续转发",
+      "correct_answer": "C",
+      "correct": false,
+      "points_awarded_sample": 0,
+      "points_possible": 10,
+      "submitted_at": "2026-12-30T13:21:01+00:00",
+      "real_grade": false,
+      "backend": "D07 not connected"
+    },
+    {
+      "question_id": "Q04",
+      "topic": "NAT 回程",
+      "selected": "C",
+      "selected_text": "目的 IP 改为 192.168.1.10，目的端口仍为 62001",
+      "correct_answer": "B",
+      "correct": false,
+      "points_awarded_sample": 0,
+      "points_possible": 10,
+      "submitted_at": "2026-12-30T13:21:02+00:00",
+      "real_grade": false,
+      "backend": "D07 not connected"
+    }
+  ]
+}

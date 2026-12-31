@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="router-body" x1="8" y1="24" x2="56" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#60A5FA"/>
+      <stop offset=".55" stop-color="#3B82F6"/>
+      <stop offset="1" stop-color="#1D4ED8"/>
+    </linearGradient>
+  </defs>
+  <path d="M17 28 12 10M47 28l5-18" fill="none" stroke="#2563EB" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="12" cy="9" r="3.2" fill="#60A5FA"/>
+  <circle cx="52" cy="9" r="3.2" fill="#60A5FA"/>
+  <rect x="5" y="24" width="54" height="30" rx="8" fill="url(#router-body)"/>
+  <rect x="9" y="27" width="46" height="7" rx="3.5" fill="#DBEAFE" opacity=".2"/>
+  <rect x="10" y="40" width="44" height="9" rx="4.5" fill="#1E40AF" opacity=".5"/>
+  <circle cx="17" cy="44.5" r="1.8" fill="#BFDBFE"/>
+  <circle cx="24" cy="44.5" r="1.8" fill="#93C5FD"/>
+  <circle cx="31" cy="44.5" r="1.8" fill="#6EE7B7"/>
+  <path d="M40 44.5h8" fill="none" stroke="#BFDBFE" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
