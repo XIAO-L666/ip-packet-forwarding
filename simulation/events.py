@@ -1,0 +1,32 @@
+"""事件类型字典：A 按此表取标题与配色。"""
+
+from __future__ import annotations
+
+EVENTS = {
+    "START": "发出报文",
+    "ROUTE_LOOKUP": "逐条查表",
+    "ROUTE_SELECT": "选中路由",
+    "ARP_RESOLVE": "解析 MAC",
+    "TTL_DECREMENT": "TTL 递减",
+    "TTL_EXPIRED": "TTL 超时",
+    "FORWARD": "转发",
+    "SWITCH_FORWARD": "交换机转发",
+    "SWITCH_FLOOD": "洪泛",
+    "SWITCH_FLOOD_DROP": "洪泛失败",
+    "DELIVER": "交付",
+    "UNREACHABLE": "不可达",
+    "ARP_UNRESOLVED": "ARP 未解析",
+    "AMBIGUOUS_NEXT_HOP": "下一跳歧义",
+    "LOOP_DETECTED": "环路",
+    "HOP_LIMIT": "超过跳数",
+    "FRAGMENT_REQUIRED": "待分片",
+    "FRAGMENT_SPLIT": "已分片",
+    "FRAGMENT_BLOCKED": "禁止分片",
+}
+
+DROP_EVENTS = ("UNREACHABLE", "TTL_EXPIRED", "ARP_UNRESOLVED", "AMBIGUOUS_NEXT_HOP",
+               "LOOP_DETECTED", "HOP_LIMIT", "FRAGMENT_BLOCKED", "SWITCH_FLOOD_DROP")
+
+
+def title(kind: str) -> str:
+    return EVENTS.get(kind, kind)

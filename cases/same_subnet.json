@@ -1,0 +1,113 @@
+{
+  "schema_version": "1.0",
+  "topology_id": "same-subnet",
+  "name": "同网段：两台主机经交换机直送",
+  "initial_params": {
+    "source_device_id": "pc1",
+    "destination_ip": "192.168.1.3",
+    "ttl": 64,
+    "ip_header_length": 20,
+    "payload_length": 1000,
+    "df": false
+  },
+  "topology": {
+    "topology_id": "same-subnet",
+    "name": "同网段",
+    "devices": [
+      {
+        "device_id": "pc1",
+        "name": "PC1",
+        "type": "pc",
+        "interfaces": [
+          {
+            "interface_id": "if-pc1-1",
+            "name": "eth0",
+            "ip": "192.168.1.2",
+            "prefix_length": 24,
+            "mac": "02:00:01:01:00:01"
+          }
+        ]
+      },
+      {
+        "device_id": "s1",
+        "name": "S1",
+        "type": "switch",
+        "interfaces": [
+          {
+            "interface_id": "if-s1-1",
+            "name": "e0",
+            "ip": "",
+            "prefix_length": null,
+            "mac": "02:00:02:01:00:01"
+          },
+          {
+            "interface_id": "if-s1-2",
+            "name": "e1",
+            "ip": "",
+            "prefix_length": null,
+            "mac": "02:00:02:02:00:01"
+          }
+        ]
+      },
+      {
+        "device_id": "pc3",
+        "name": "PC3",
+        "type": "pc",
+        "interfaces": [
+          {
+            "interface_id": "if-pc3-1",
+            "name": "eth0",
+            "ip": "192.168.1.3",
+            "prefix_length": 24,
+            "mac": "02:00:03:01:00:01"
+          }
+        ]
+      }
+    ],
+    "links": [
+      {
+        "link_id": "link-1",
+        "endpoints": [
+          {
+            "device_id": "pc1",
+            "interface_id": "if-pc1-1"
+          },
+          {
+            "device_id": "s1",
+            "interface_id": "if-s1-1"
+          }
+        ]
+      },
+      {
+        "link_id": "link-2",
+        "endpoints": [
+          {
+            "device_id": "s1",
+            "interface_id": "if-s1-2"
+          },
+          {
+            "device_id": "pc3",
+            "interface_id": "if-pc3-1"
+          }
+        ]
+      }
+    ],
+    "routes": []
+  },
+  "layout": {
+    "nodes": {
+      "pc1": {
+        "x": 120,
+        "y": 200
+      },
+      "s1": {
+        "x": 360,
+        "y": 200
+      },
+      "pc3": {
+        "x": 600,
+        "y": 200
+      }
+    }
+  }
+}
