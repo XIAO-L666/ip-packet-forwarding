@@ -79,6 +79,8 @@ result.summary()   # 一句话结论，可直接显示
 | `masked_out` | 按位与结果与目的网段不符 |
 | `invalid` | 条目本身无效（下一跳不可达、接口停用、路由停用等） |
 
+每条候选同时带有 `next_hop`（直连条目为“直连”），A 的候选表可直接渲染，无需回查路由表。
+
 ## 3. 校验接口
 
 ```python
@@ -132,7 +134,12 @@ session.result()   # {ok, reason, path, ttl_left, events, total}
 | `ARP_UNRESOLVED` / `AMBIGUOUS_NEXT_HOP` / `LOOP_DETECTED` / `HOP_LIMIT` | — | 中止原因 |
 | `FRAGMENT_REQUIRED` | `mtu` `total_length` | 需分片但未接入 C |
 | `FRAGMENT_SPLIT` | `fragments[]` `after.count` | 已分片 |
-| `FRAGMENT_BLOCKED` | `icmp: {type:3, code:4}` | DF=1 超 MTU |
+| `FRAGMENT_BLOCKED` | `icmp: {type:3, code:4}` 或 `local_failure` | DF=1 超 MTU；源端记 `local_failure`，中途路由器回 ICMP 3/4 |
+| `FRAGMENT_RECEIVED` | `after.total_length` | 目的端缓存分片（C 接入后） |
+| `REASSEMBLED` | `after.total_length` | 目的端重组完成 |
+| `REASSEMBLY_TIMEOUT` | `icmp: {type:11, code:1}` | 分片未收齐，终止 |
+| `NAT_TRANSLATE` | `after.src_ip` `after.dst_ip` | 静态映射改写地址 |
+| `NAT_MISS` | — | 未命中静态映射 |
 
 `simulation.events.EVENTS` 为全部类型的中文标题，`title(type)` 取标题；
 `DROP_EVENTS` 为终止类事件。新增事件类型必须同时写入该表，否则测试会失败。
@@ -151,13 +158,34 @@ class Fragmenter(Protocol):
 `offset` 单位为 8 字节，首部长度由 B 传入，偏移与总长度由 C 计算。
 B 收到子片后继续逐跳调度，TTL 不重复递减。未接入实现时，B 记录 `FRAGMENT_REQUIRED` 后停机。
 
-## 7. 装配方式
+C 还实现了可选钩子 `new_run(task, packet_id)`：返回一个携带 `packets[root]` 字节流的运行对象，
+B 在 TTL 递减时调用它的 `set_ttl()` 同步首部校验和，用 `split()` 切真实字节流，
+并在目的端用 `receive()` 收片与校验。未实现该钩子时退化为“只按长度分片”，事件字段与结论不变。
+
+## 7. 给 A 的界面投影
+
+A 的时间线只认九个字符串字段，B 不要求 A 自己拼文案，改用 `adapters/desktop_feed.py`：
 
 ```python
-from simulation import build_session
+from adapters.desktop_feed import feed, timeline, route_candidates, fragment_cards
+
+data = feed(simulate(case, protocol=Ipv4Fragmenter()))
+# data["timeline"]    → 时间线，键：seq / short / node / tone / title / detail / before / after / evidence
+# data["candidates"]  → 候选路由表，键：network / mask / bits / verdict / next / winner
+# data["fragments"]   → 分片卡，键：key / title / total / header / payload / offset / mf / 配色与 note
+```
+
+`timeline(events, mode="coarse")` 为投屏模式：查表与选路合并为一步，多个子片只讲一遍路径并标注“（每片）”；
+`mode="fine"` 逐事件输出，供排障使用。六节点 4000 B 案例在 coarse 下为 14 步，fine 下为 39 步。
+
+## 8. 装配方式
+
+```python
+from simulation import build_session, simulate
 from engine.ipv4 import Ipv4Fragmenter      # C 提供
 
 session = build_session(case, protocol=Ipv4Fragmenter())
+result = simulate(case, protocol=Ipv4Fragmenter())
 ```
 
-启动必须在仓库根目录，`models`、`engine`、`simulation` 为顶层包名。
+启动必须在仓库根目录，`models`、`engine`、`simulation`、`adapters` 为顶层包名。
