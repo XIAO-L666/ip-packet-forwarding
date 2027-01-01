@@ -38,6 +38,8 @@ class Scheduler:
 
         device, interface = self.topology.locate(src)
         packet_id = self._next_packet_id()
+        factory = getattr(self.protocol, "new_run", None)
+        self._datagram = factory(task, packet_id) if factory else None
         size = header + payload
         self.path = [device.device_id]
         self.ttl_left = ttl
@@ -47,6 +49,8 @@ class Scheduler:
                    reason="源端封装后发出",
                    detail=f"{device.device_id} 从 {interface.name} 发出，目的 {dst}，总长 {size} B，TTL {ttl}")
         ok = self._walk(device, dst, packet_id, ttl, size, header, df, 0)
+        if ok and self._datagram and self.events[-1]["type"] != "DELIVER":
+            ok, self.reason = False, "目的端分片尚未收齐"
         if not self.reason:
             self.reason = "已完成" if ok else "未完成"
         return {
@@ -64,6 +68,17 @@ class Scheduler:
 
         owner = device.interface_holding(dst)
         if owner is not None:
+            if self._datagram and packet_id != self._datagram.root:
+                self._emit("FRAGMENT_RECEIVED", packet_id, after={"total_length": size},
+                           reason="目的端缓存分片")
+                complete = self._datagram.receive(packet_id, self._clock)
+                if complete is None:
+                    return True
+                packet_id = self._datagram.root
+                ttl = complete["ttl"]
+                self._ttl = ttl
+                self._emit("REASSEMBLED", packet_id, after=complete,
+                           reason="载荷完整且与源端逐字节一致")
             self._emit("DELIVER", packet_id, before={"ttl": ttl}, after={"ttl": ttl},
                        reason="目的地址是本机接口",
                        detail=f"{dst} 是 {device.device_id} 的 {owner.name}，报文交付本机")
@@ -119,7 +134,10 @@ class Scheduler:
         if device.type in ("router", "firewall"):
             ttl -= 1
             self._ttl = ttl
-            self._emit("TTL_DECREMENT", packet_id, before={"ttl": ttl + 1}, after={"ttl": ttl},
+            before, after = {"ttl": ttl + 1}, {"ttl": ttl}
+            if self._datagram:
+                before["checksum"], after["checksum"] = self._datagram.set_ttl(packet_id, ttl)
+            self._emit("TTL_DECREMENT", packet_id, before=before, after=after,
                        reason="路由器转发前 TTL 减 1",
                        detail=f"{device.device_id} 把 TTL 从 {ttl + 1} 减为 {ttl}")
             if ttl <= 0:
@@ -190,6 +208,11 @@ class Scheduler:
     def _split(self, device: Device, egress: Interface, dst: str, dest_mac: str,
                packet_id: str, ttl: int, size: int, header: int, df: bool, depth: int) -> bool:
         if df:
+            if depth == 0:
+                self.reason, self.ttl_left = "源端禁止分片，本地发送失败", ttl
+                self._emit("FRAGMENT_BLOCKED", packet_id, reason=self.reason,
+                           local_failure=True, mtu=egress.mtu, total_length=size)
+                return False
             self._emit("FRAGMENT_BLOCKED", packet_id, icmp={"type": 3, "code": 4},
                        reason="需要分片但 DF=1",
                        detail=f"报文 {size} B 超过出接口 MTU {egress.mtu}，DF=1 时丢弃并回 ICMP 3/4",
@@ -203,8 +226,11 @@ class Scheduler:
             self.reason, self.ttl_left = "需要分片（未接入协议模块）", ttl
             return False
 
-        outcome = self.protocol.fragment(payload_length=size - header, header_length=header,
-                                         mtu=egress.mtu, df=df, packet_id=packet_id)
+        if self._datagram:
+            outcome = self._datagram.split(packet_id, egress.mtu)
+        else:
+            outcome = self.protocol.fragment(payload_length=size - header, header_length=header,
+                                             mtu=egress.mtu, df=df, packet_id=packet_id)
         if outcome.get("blocked"):
             self._emit("FRAGMENT_BLOCKED", packet_id, icmp=outcome.get("icmp", {"type": 3, "code": 4}),
                        reason="协议模块判定不可分片", detail="按协议模块结果丢弃",

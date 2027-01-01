@@ -21,6 +21,8 @@ EVENTS = {
     "HOP_LIMIT": "超过跳数",
     "FRAGMENT_REQUIRED": "待分片",
     "FRAGMENT_SPLIT": "已分片",
+    "FRAGMENT_RECEIVED": "目的端收到分片",
+    "REASSEMBLED": "重组完成",
     "FRAGMENT_BLOCKED": "禁止分片",
 }
 

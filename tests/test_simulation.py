@@ -99,7 +99,8 @@ class FragmentTest(unittest.TestCase):
         self.assertFalse(result["ok"])
         blocked = [item for item in result["events"] if item["type"] == "FRAGMENT_BLOCKED"][0]
         self.assertEqual(blocked["device_id"], "pc1")
-        self.assertEqual(blocked["icmp"], {"type": 3, "code": 4})
+        self.assertTrue(blocked["local_failure"])
+        self.assertNotIn("icmp", blocked)
 
     def test_protocol_splits_into_three(self):
         result = simulate(load(A_EXAMPLE), protocol=FakeFragmenter())
