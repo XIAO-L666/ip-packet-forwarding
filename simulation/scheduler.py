@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from typing import List, Optional, Tuple
+from base64 import b64encode
 
 from engine.routing.graph import switch_port_towards
 from engine.routing.routing import lookup
 from models import Device, Interface, Topology
+from engine.ipv4 import StaticNAT, build_icmp_error, decode_ipv4, encode_ipv4
 
 
 class Scheduler:
@@ -40,6 +42,19 @@ class Scheduler:
         packet_id = self._next_packet_id()
         factory = getattr(self.protocol, "new_run", None)
         self._datagram = factory(task, packet_id) if factory else None
+        self._nat = {}
+        if self._datagram:
+            for node in self.topology.devices.values():
+                config = node.nat
+                if config.get("enabled") and config.get("mode") == "static":
+                    inside = config["inside_interface_id"]
+                    outside = config["outside_interface_id"]
+                    ports = {i.interface_id for i in node.l3_interfaces()}
+                    if inside == outside or not {inside, outside} <= ports:
+                        raise ValueError("静态 NAT 需要两个不同的有效三层接口")
+                    self._nat[node.device_id] = StaticNAT(config["rules"])
+        if self._datagram:
+            self._datagram.receiver.on_timeout = self._timeout_error
         size = header + payload
         self.path = [device.device_id]
         self.ttl_left = ttl
@@ -49,8 +64,19 @@ class Scheduler:
                    reason="源端封装后发出",
                    detail=f"{device.device_id} 从 {interface.name} 发出，目的 {dst}，总长 {size} B，TTL {ttl}")
         ok = self._walk(device, dst, packet_id, ttl, size, header, df, 0)
-        if ok and self._datagram and self.events[-1]["type"] != "DELIVER":
-            ok, self.reason = False, "目的端分片尚未收齐"
+        if self._datagram:
+            # 单包调度已无在途子片。若尚有缺口，推进模拟时钟至到期点。
+            receiver = self._datagram.receiver
+            deadline = receiver.next_deadline
+            if deadline is not None:
+                self._clock = max(self._clock, deadline - 1)
+                self._device_id = self._receiver_id
+                if receiver.expire(self._clock + 1) and self.events[-1]["type"] != "REASSEMBLY_TIMEOUT":
+                    self._emit("REASSEMBLY_TIMEOUT", packet_id, reason="缺少首片，无法构造 ICMP")
+            if self.events[-1]["type"] == "REASSEMBLY_TIMEOUT":
+                ok, self.reason = False, "目的端重组超时"
+            elif ok and self.events[-1]["type"] != "DELIVER":
+                ok, self.reason = False, "目的端分片尚未收齐"
         if not self.reason:
             self.reason = "已完成" if ok else "未完成"
         return {
@@ -62,13 +88,24 @@ class Scheduler:
             "snapshots": self.snapshots,
         }
 
+    def _translate(self, device, packet_id, direction):
+        raw, event = self._nat[device.device_id].translate(self._datagram.packets[packet_id], direction)
+        self._datagram.packets[packet_id] = raw
+        self._emit(event.pop("type"), packet_id, **event)
+        return event["after"]["dst_ip"]
+
     def _walk(self, device: Device, dst: str, packet_id: str, ttl: int,
-              size: int, header: int, df: bool, depth: int) -> bool:
+              size: int, header: int, df: bool, depth: int, ingress=None) -> bool:
         self._device_id, self._ttl = device.device_id, ttl
+
+        # 回程必须先反查映射，否则外侧接口地址会被判为本机交付。
+        if device.device_id in self._nat and ingress == device.nat["outside_interface_id"]:
+            dst = self._translate(device, packet_id, "inbound")
 
         owner = device.interface_holding(dst)
         if owner is not None:
             if self._datagram and packet_id != self._datagram.root:
+                self._receiver_id = device.device_id
                 self._emit("FRAGMENT_RECEIVED", packet_id, after={"total_length": size},
                            reason="目的端缓存分片")
                 complete = self._datagram.receive(packet_id, self._clock)
@@ -91,6 +128,16 @@ class Scheduler:
             self.reason, self.ttl_left = "超过跳数上限", ttl
             return False
 
+        # 保留进入本跳时的原包，供差错报文引用。
+        self._incoming = self._datagram.packets[packet_id] if self._datagram else None
+        if depth and device.type in ("router", "firewall") and ttl <= 1:
+            self._ttl = 0
+            self._emit("TTL_EXPIRED", packet_id, icmp={"type": 11, "code": 0},
+                       before={"ttl": ttl}, after={"ttl": 0},
+                       reason="TTL 耗尽", detail="终止转发，检查 ICMP 11/0 回程")
+            self.reason, self.ttl_left = "TTL 超时", 0
+            return False
+
         decision = lookup(device, dst)
         self._emit("ROUTE_LOOKUP", packet_id,
                    route_id=decision.winner.route_id if decision.winner else None,
@@ -99,7 +146,7 @@ class Scheduler:
                    detail=f"{device.device_id} 逐条比较 {len(decision.candidates)} 条路由",
                    candidates=[item.to_dict() for item in decision.candidates])
         if decision.winner is None or decision.egress is None:
-            self._emit("UNREACHABLE", packet_id, icmp={"type": 3, "code": 0},
+            self._emit("UNREACHABLE", packet_id, icmp={"type": 3, "code": 0} if depth else None,
                        reason="没有可用路由", detail=f"{device.device_id} 无路由可达 {dst}")
             self.reason, self.ttl_left = "目的网络不可达", ttl
             return False
@@ -131,7 +178,7 @@ class Scheduler:
                    after={"target": target, "mac": next_interface.mac},
                    detail=f"解析 {target} 的 MAC {next_interface.mac}")
 
-        if device.type in ("router", "firewall"):
+        if depth and device.type in ("router", "firewall"):
             ttl -= 1
             self._ttl = ttl
             before, after = {"ttl": ttl + 1}, {"ttl": ttl}
@@ -140,12 +187,10 @@ class Scheduler:
             self._emit("TTL_DECREMENT", packet_id, before=before, after=after,
                        reason="路由器转发前 TTL 减 1",
                        detail=f"{device.device_id} 把 TTL 从 {ttl + 1} 减为 {ttl}")
-            if ttl <= 0:
-                self._emit("TTL_EXPIRED", packet_id, icmp={"type": 11, "code": 0},
-                           before={"ttl": 0}, after={"ttl": 0},
-                           reason="TTL 归零", detail="丢弃报文并回 ICMP 超时 11/0")
-                self.reason, self.ttl_left = "TTL 超时", 0
-                return False
+
+        if (device.device_id in self._nat and ingress == device.nat["inside_interface_id"]
+                and egress.interface_id == device.nat["outside_interface_id"]):
+            self._translate(device, packet_id, "outbound")
 
         if size > egress.mtu:
             return self._split(device, egress, dst, next_interface.mac,
@@ -161,7 +206,7 @@ class Scheduler:
         hop = self._l2_hop(device, egress, next_interface.mac, packet_id)
         if hop is None:
             return False
-        return self._walk(hop[0], dst, packet_id, ttl, size, header, df, depth + 1)
+        return self._walk(hop[0], dst, packet_id, ttl, size, header, df, depth + 1, hop[1])
 
     def _l2_hop(self, device: Device, egress: Interface, dest_mac: str,
                 packet_id: str) -> Optional[Tuple[Device, str]]:
@@ -263,7 +308,7 @@ class Scheduler:
             if hop is None:
                 all_ok = False
                 continue
-            all_ok = self._walk(hop[0], dst, sub_id, ttl, sub_size, header, df, depth + 1) and all_ok
+            all_ok = self._walk(hop[0], dst, sub_id, ttl, sub_size, header, df, depth + 1, hop[1]) and all_ok
         return all_ok
 
     def _append(self, device_id: str) -> None:
@@ -275,6 +320,14 @@ class Scheduler:
         return f"P{self._packet_index}"
 
     def _emit(self, kind: str, packet_id: str, **fields) -> dict:
+        if self._datagram and fields.get("icmp"):
+            error = fields["icmp"]
+            report = self.route_error(self._device_id, self._incoming, error["type"],
+                                      error["code"], mtu=fields.get("mtu"))
+            fields["icmp_return"] = report
+            if report["status"] == "suppressed":
+                fields.pop("icmp")
+                fields["detail"] = "原包丢弃，按 ICMP 差错规则抑制回应"
         self._clock += 1
         event = {
             "seq": len(self.events) + 1,
@@ -297,3 +350,31 @@ class Scheduler:
             "type": kind,
         })
         return event
+
+    def _timeout_error(self, first):
+        self._incoming = first
+        self._emit("REASSEMBLY_TIMEOUT", self._datagram.root,
+                   icmp={"type": 11, "code": 1}, reason="目的端重组超时")
+
+    def route_error(self, device_id, original, kind, code, *, mtu=None):
+        """单独查回程。内层调度器不注入协议，避免对差错再次生成差错。"""
+        device = self.topology.device(device_id)
+        original_header, _ = decode_ipv4(original)
+        dst = original_header["src_ip"]
+        decision = lookup(device, dst)
+        interface = decision.egress or device.l3_interfaces()[0]
+        src = str(interface.address)
+        raw = build_icmp_error(original, src, kind, code, mtu=mtu)
+        if raw is None:
+            return {"status": "suppressed", "returned": False, "path": []}
+        header, message = decode_ipv4(raw)
+        reverse = Scheduler(self.topology, hop_limit=self.hop_limit)
+        result = reverse.run(dict(src=src, dst=dst, ttl=header["ttl"], payload_length=len(message)))
+        report = dict(status="delivered" if result["ok"] else "unreachable",
+                      returned=result["ok"], path=result["path"], reason=result["reason"],
+                      ttl_left=result["ttl_left"], packet_base64=b64encode(raw).decode("ascii"),
+                      route_ids=[e["route_id"] for e in result["events"] if e["type"] == "ROUTE_SELECT"])
+        if result["ok"]:
+            received = encode_ipv4(dict(header, ttl=result["ttl_left"]), message)
+            report["received_base64"] = b64encode(received).decode("ascii")
+        return report

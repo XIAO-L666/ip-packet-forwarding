@@ -4,6 +4,8 @@ from __future__ import annotations
 
 EVENTS = {
     "START": "发出报文",
+    "NAT_TRANSLATE": "静态地址转换",
+    "NAT_MISS": "未命中静态映射",
     "ROUTE_LOOKUP": "逐条查表",
     "ROUTE_SELECT": "选中路由",
     "ARP_RESOLVE": "解析 MAC",
@@ -23,10 +25,11 @@ EVENTS = {
     "FRAGMENT_SPLIT": "已分片",
     "FRAGMENT_RECEIVED": "目的端收到分片",
     "REASSEMBLED": "重组完成",
+    "REASSEMBLY_TIMEOUT": "重组超时",
     "FRAGMENT_BLOCKED": "禁止分片",
 }
 
-DROP_EVENTS = ("UNREACHABLE", "TTL_EXPIRED", "ARP_UNRESOLVED", "AMBIGUOUS_NEXT_HOP",
+DROP_EVENTS = ("UNREACHABLE", "TTL_EXPIRED", "REASSEMBLY_TIMEOUT", "ARP_UNRESOLVED", "AMBIGUOUS_NEXT_HOP",
                "LOOP_DETECTED", "HOP_LIMIT", "FRAGMENT_BLOCKED", "SWITCH_FLOOD_DROP")
 
 

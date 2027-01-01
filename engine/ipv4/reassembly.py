@@ -23,13 +23,18 @@ class _Group:
 class Reassembler:
     """push 只在重组完成时返回完整数据报。超时从首个到达的片起算。"""
 
-    def __init__(self, timeout_ms: int = 30000):
+    def __init__(self, timeout_ms: int = 30000, *, on_timeout=None):
         if type(timeout_ms) is not int or timeout_ms <= 0:
             raise ValueError("超时时间必须为正整数毫秒")
         self.timeout_ms = timeout_ms
+        self.on_timeout = on_timeout
         self._groups = {}
         self._closed = {}
         self._now = 0
+
+    @property
+    def next_deadline(self):
+        return min((g.deadline for g in self._groups.values()), default=None)
 
     def expire(self, now_ms: int) -> list:
         """释放超时组，返回可用于生成超时事件的四元组列表。"""
@@ -38,7 +43,10 @@ class Reassembler:
         self._now = now_ms
         expired = [k for k, g in self._groups.items() if g.deadline <= now_ms]
         for key in expired:
-            del self._groups[key]
+            group = self._groups.pop(key)
+            # 缺首片时无法引用原始首部和开头 8 B，不生成 ICMP 11/1。
+            if self.on_timeout and group.first is not None:
+                self.on_timeout(encode_ipv4(group.first, group.pieces[0][0]))
         for key, deadline in list(self._closed.items()):
             if deadline <= now_ms:
                 del self._closed[key]
