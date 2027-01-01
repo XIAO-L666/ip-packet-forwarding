@@ -62,6 +62,7 @@ class Candidate:
     metric: int
     status: str
     reason: str
+    next_hop: str = ""
 
     def to_dict(self) -> dict:
         return dict(self.__dict__)
@@ -154,6 +155,7 @@ def lookup(device: Device, dst: str) -> Lookup:
             metric=entry.metric,
             status=status,
             reason=reason,
+            next_hop=entry.next_hop or "直连",
         ))
 
     if winner is not None:
