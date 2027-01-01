@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+from engine.ipv4 import Ipv4Fragmenter
 from engine.routing.routing import lookup
 from models import Topology
 from simulation import simulate, title
@@ -31,12 +32,16 @@ for event in outcome["events"]:
     print(f"{event['seq']:>3}. [{title(event['type']):<10}] {event['device_id']:<4}{event.get('detail', '')}")
 print(f"\n路径 {' → '.join(outcome['path'])}　到达 TTL {outcome['ttl_left']}　{outcome['reason']}")
 
-line("A 岗原始样例（载荷 4000 B，MTU 1500）")
-big = simulate(load(A_EXAMPLE))
+line("A 岗原始样例（载荷 4000 B，MTU 1500，接入 C 的协议模块）")
+big = simulate(load(A_EXAMPLE), protocol=Ipv4Fragmenter())
 for event in big["events"]:
-    if event["type"].startswith("FRAGMENT"):
-        print(f"{event['seq']:>3}. [{title(event['type'])}] {event['device_id']} {event['detail']}")
-print(f"结果：{big['reason']}（分片数值由 C 的协议模块提供）")
+    if event["type"] == "FRAGMENT_SPLIT":
+        print(f"{event['seq']:>3}. 分片：{event['detail']}（MTU {event['after']['mtu']}）")
+        for item in event["fragments"]:
+            print(f"      {item['packet_id']:<6} 总长 {item['total_length']:<5} 偏移 {item['offset']:<4} MF {int(item['mf'])}")
+    elif event["type"] in ("FRAGMENT_RECEIVED", "REASSEMBLED"):
+        print(f"{event['seq']:>3}. [{title(event['type'])}] {event['device_id']} {event.get('reason', '')}")
+print(f"\n路径 {' → '.join(big['path'])}　到达 TTL {big['ttl_left']}　{big['reason']}")
 
 line("T02 逐条匹配：目的 192.168.1.130")
 t02 = Topology.from_dict({
@@ -69,6 +74,6 @@ print(f"\n结论：{decision.summary()}")
 
 line("案例一览")
 for path in sorted((ROOT / "cases").glob("*.json")):
-    result = simulate(load(path))
+    result = simulate(load(path), protocol=Ipv4Fragmenter())
     state = "送达" if result["ok"] else result["reason"]
-    print(f"{path.name:<20}TTL {result.get('ttl_left', 0):<4}{state}")
+    print(f"{path.name:<28}TTL {result.get('ttl_left', 0):<4}{state}")
