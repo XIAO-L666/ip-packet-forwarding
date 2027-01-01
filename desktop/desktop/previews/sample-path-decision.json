@@ -1,0 +1,201 @@
+{
+  "export_type": "a06_offline_path_decision_sample",
+  "is_real_engine_output": false,
+  "is_capture": false,
+  "backend": "B05/D05/D06 尚未接入；本记录不是真实引擎或抓包数据",
+  "notice": "A06 离线路径与判定记录；所有路由、TTL 与事件均为固定教学样例。",
+  "exported_at": "2026-12-30T13:21:00+00:00",
+  "selected_event_seq": 6,
+  "selected_event": {
+    "seq": 6,
+    "short": "R1 转发",
+    "node": "R1",
+    "tone": "#2563EB",
+    "title": "R1 从 G0/1 发往 R2",
+    "detail": "按路由出接口重新封装链路层帧，从 G0/1 发给下一跳 R2。IP 源/目的地址保持不变，TTL 已是 63。",
+    "before": "TTL 63 · 入 G0/0",
+    "after": "出 G0/1 · 下一跳 R2",
+    "evidence": "每跳重封装帧首部；IP 首部逐跳更新 TTL 等字段。"
+  },
+  "path": [
+    "PC1",
+    "S1",
+    "R1",
+    "R2",
+    "S2",
+    "PC2"
+  ],
+  "route_decision": {
+    "device": "R1",
+    "destination_ip": "192.168.3.2",
+    "lookup_event_seq": 5,
+    "winner": "192.168.3.0/24",
+    "next_hop": "R2",
+    "next_hop_ip": "10.0.0.2",
+    "policy": "固定样例：最长前缀匹配；不执行算法",
+    "candidates": [
+      {
+        "network": "192.168.3.0/24",
+        "mask": "✓",
+        "bits": "24",
+        "verdict": "最长匹配 · 胜出",
+        "next": "R2",
+        "winner": true
+      },
+      {
+        "network": "192.168.0.0/16",
+        "mask": "✓",
+        "bits": "16",
+        "verdict": "被更长前缀覆盖",
+        "next": "R2",
+        "winner": false
+      },
+      {
+        "network": "192.0.0.0/8",
+        "mask": "✓",
+        "bits": "8",
+        "verdict": "被更长前缀覆盖",
+        "next": "R1",
+        "winner": false
+      },
+      {
+        "network": "192.168.3.128/25",
+        "mask": "×",
+        "bits": "—",
+        "verdict": "网络位不一致 · 排除",
+        "next": "—",
+        "winner": false
+      },
+      {
+        "network": "0.0.0.0/0",
+        "mask": "✓",
+        "bits": "0",
+        "verdict": "默认路由 · 仅兜底",
+        "next": "R3",
+        "winner": false
+      }
+    ]
+  },
+  "events": [
+    {
+      "seq": 1,
+      "short": "封装",
+      "node": "PC1",
+      "tone": "#2563EB",
+      "title": "PC1 封装 IPv4 数据报",
+      "detail": "应用载荷 4000 B 加上 IPv4 首部 20 B，组成 4020 B 的 IP 数据报。初始 TTL=64、DF=0。",
+      "before": "应用载荷 4000 B",
+      "after": "IP 数据报 4020 B",
+      "evidence": "固定参数样例：IPv4 首部 20 B。界面仅讲清封装关系，不计算校验和。",
+      "key_evidence": false
+    },
+    {
+      "seq": 2,
+      "short": "分片",
+      "node": "PC1",
+      "tone": "#0D9488",
+      "title": "按 MTU 1500 B 分为 3 片",
+      "detail": "首部 20 B 也要计入 MTU，单片最大载荷为 1480 B。三片载荷 1480 / 1480 / 1040 B，每片都带 20 B 的 IP 首部。",
+      "before": "IP 数据报 4020 B",
+      "after": "1500 + 1500 + 1060 B",
+      "evidence": "分片偏移以 8 B 为单位；除末片外 MF=1，末片 MF=0。",
+      "key_evidence": false
+    },
+    {
+      "seq": 3,
+      "short": "S1 转发",
+      "node": "S1",
+      "tone": "#D97706",
+      "title": "S1 在二层转发首片",
+      "detail": "入接口 Eth0/1 收到帧，按目的地址从 Eth0/2 发给 R1。二层交换机不改写 IP 首部，也不递减 TTL。",
+      "before": "入 Eth0/1 · TTL 64",
+      "after": "出 Eth0/2 · TTL 64",
+      "evidence": "示例按二层交换端口转发说明；三层选路由路由器负责。",
+      "key_evidence": false
+    },
+    {
+      "seq": 4,
+      "short": "R1 TTL",
+      "node": "R1",
+      "tone": "#2563EB",
+      "title": "R1 转发前递减 TTL：64 → 63",
+      "detail": "路由器收到目的地址不属于本机的数据报，先检查 TTL：大于 1，递减 1 后继续处理路由。",
+      "before": "TTL 64",
+      "after": "TTL 63",
+      "evidence": "固定规则：每经过一台路由器，TTL 减 1；交换机不减 TTL。",
+      "key_evidence": true
+    },
+    {
+      "seq": 5,
+      "short": "R1 查表",
+      "node": "R1",
+      "tone": "#0EA5A4",
+      "title": "R1 命中 192.168.3.0/24",
+      "detail": "目的 IP 192.168.3.2 与 192.168.3.0/24 的前 24 位匹配，比较候选后由最长前缀胜出。",
+      "before": "目的 IP 192.168.3.2",
+      "after": "下一跳 10.0.0.2",
+      "evidence": "路由依据固定为示例：静态路由 192.168.3.0/24 → 下一跳 10.0.0.2。",
+      "key_evidence": true
+    },
+    {
+      "seq": 6,
+      "short": "R1 转发",
+      "node": "R1",
+      "tone": "#2563EB",
+      "title": "R1 从 G0/1 发往 R2",
+      "detail": "按路由出接口重新封装链路层帧，从 G0/1 发给下一跳 R2。IP 源/目的地址保持不变，TTL 已是 63。",
+      "before": "TTL 63 · 入 G0/0",
+      "after": "出 G0/1 · 下一跳 R2",
+      "evidence": "每跳重封装帧首部；IP 首部逐跳更新 TTL 等字段。",
+      "key_evidence": false
+    },
+    {
+      "seq": 7,
+      "short": "R2 TTL",
+      "node": "R2",
+      "tone": "#2563EB",
+      "title": "R2 转发前递减 TTL：63 → 62",
+      "detail": "第二台路由器重复转发的固定动作：检查 TTL >1，递减 1，再查路由。到达本跳后 TTL=62。",
+      "before": "TTL 63",
+      "after": "TTL 62",
+      "evidence": "TTL 仍大于 1，所以不会触发 TTL 超时 ICMP 差错。",
+      "key_evidence": true
+    },
+    {
+      "seq": 8,
+      "short": "R2 直连",
+      "node": "R2",
+      "tone": "#0EA5A4",
+      "title": "R2 命中直连网段 192.168.3.0/24",
+      "detail": "目的 IP 192.168.3.2 位于 R2 的直连网段，出接口为 G0/1；无需再交给下一台路由器。",
+      "before": "目的 IP 192.168.3.2",
+      "after": "直连出接口 G0/1",
+      "evidence": "目的主机在直连网段：最后一段只需在链路上定位主机。",
+      "key_evidence": true
+    },
+    {
+      "seq": 9,
+      "short": "S2 转发",
+      "node": "S2",
+      "tone": "#D97706",
+      "title": "S2 将帧转发给目的主机 PC2",
+      "detail": "入接口 Eth0/1 收帧，从 Eth0/2 发给 PC2。交换机不检查 TTL，也不参与分片重组。",
+      "before": "入 Eth0/1 · TTL 62",
+      "after": "出 Eth0/2 · TTL 62",
+      "evidence": "示例固定路径 PC1 → S1 → R1 → R2 → S2 → PC2。",
+      "key_evidence": false
+    },
+    {
+      "seq": 10,
+      "short": "重组交付",
+      "node": "PC2",
+      "tone": "#7C3AED",
+      "title": "PC2 重组三片并交付应用",
+      "detail": "目的主机 PC2 是重组发生的正确位置。它按标识、偏移与 MF 恢复完整数据，再剥离首部交回应用层。",
+      "before": "3 个 IP 分片",
+      "after": "恢复 4000 B 载荷",
+      "evidence": "TTL 到达时 62；中间路由器不重组分片，目的主机才重组。",
+      "key_evidence": false
+    }
+  ]
+}

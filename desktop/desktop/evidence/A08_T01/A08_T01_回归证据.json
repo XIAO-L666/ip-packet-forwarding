@@ -1,0 +1,143 @@
+{
+  "check_id": "A08-T01",
+  "title": "A08 正式回归：T01 六节点编辑副本保存／重载一致性",
+  "generated_at_utc": "2026-12-30T13:10:24+00:00",
+  "environment": {
+    "platform": "Windows-10-10.0.26100-SP0",
+    "python": "3.10.11",
+    "pyside6": "6.8.3",
+    "qt_platform": "windows",
+    "resolution_grab": [
+      2160.0,
+      1350.0
+    ]
+  },
+  "scope": "本地拓扑编辑与 JSON 持久化；不连接后端、不执行协议算法。",
+  "loaded_summary": {
+    "devices": 6,
+    "links": 5,
+    "routes": 2,
+    "dirty": true,
+    "path": null,
+    "name": "双路由器通信 · 六节点示例",
+    "template_file_hash_before": "5d5a17a44adb9a99cee221dbf91533514618d046888b5e71204ff301881f5f3a",
+    "sample_project_hash": "0df0212b4d3a0facf096b0a19041a6d701d31396566fbefc2575ba66eac980ab",
+    "copy_is_independent": true
+  },
+  "rename": {
+    "device_id": "r1",
+    "before": "R1",
+    "after": "R1-边界",
+    "type_and_interfaces_unchanged": true
+  },
+  "drag": {
+    "device_id": "r1",
+    "before": {
+      "x": 436.0,
+      "y": 76.0
+    },
+    "after": {
+      "x": 475.29,
+      "y": 99.21
+    },
+    "moved": true,
+    "method": "QTest mouse press/move/release on QGraphicsView viewport",
+    "layout_recorded": {
+      "x": 475.29,
+      "y": 99.21
+    }
+  },
+  "links_before_edit_ids": [
+    "link-01",
+    "link-02",
+    "link-03",
+    "link-04",
+    "link-05"
+  ],
+  "saved_state": {
+    "devices": 6,
+    "links": 6,
+    "routes": 2,
+    "dirty_after_save": false,
+    "saved_path": "D:\\创新\\desktop\\evidence\\A08_T01\\A08_T01_六节点编辑副本.json",
+    "saved_sha256": "833cb5063c4a6a1223b11b12cc47df04791ae2b3978503b01972c389bdfe1ded",
+    "link_ids": [
+      "link-01",
+      "link-02",
+      "link-03",
+      "link-04",
+      "link-05",
+      "link-258d5d0e"
+    ],
+    "renamed_r1": "R1-边界",
+    "r1_layout": {
+      "x": 475.29,
+      "y": 99.21
+    },
+    "extra_link": {
+      "link_id": "link-258d5d0e",
+      "device_a": "s1",
+      "interface_a": "if-s1-3",
+      "device_b": "r2",
+      "interface_b": "if-r2-3",
+      "cost": 1,
+      "enabled": true,
+      "endpoint_mtus": [
+        1500,
+        1500
+      ]
+    },
+    "configuration_issues_after_edit": []
+  },
+  "reloaded_state": {
+    "devices": 6,
+    "links": 6,
+    "routes": 2,
+    "dirty_after_reload": false,
+    "loaded_path": "D:\\创新\\desktop\\evidence\\A08_T01\\A08_T01_六节点编辑副本.json",
+    "r1_name": "R1-边界",
+    "r1_layout": {
+      "x": 475.29,
+      "y": 99.21
+    },
+    "gateway_ids_preserved": [
+      "link-01",
+      "link-02",
+      "link-03",
+      "link-04",
+      "link-05"
+    ],
+    "saved_vs_reload_canonical_equal": true,
+    "reload_sha256": "a67527d9719ac8c6255546480b1b8c6b7d915ab96cbe1b25f10e1a9a164c0fd7"
+  },
+  "template": {
+    "path": "D:\\创新\\desktop\\examples\\dual_router_6_nodes.json",
+    "sha256_before": "5d5a17a44adb9a99cee221dbf91533514618d046888b5e71204ff301881f5f3a",
+    "sha256_after": "5d5a17a44adb9a99cee221dbf91533514618d046888b5e71204ff301881f5f3a",
+    "byte_identical": true,
+    "in_code_sample_hash_before": "0df0212b4d3a0facf096b0a19041a6d701d31396566fbefc2575ba66eac980ab",
+    "in_code_sample_hash_after": "0df0212b4d3a0facf096b0a19041a6d701d31396566fbefc2575ba66eac980ab",
+    "in_code_sample_unchanged": true
+  },
+  "checks": {
+    "six_nodes_loaded": true,
+    "sample_loaded_dirty_as_copy": true,
+    "renamed_through_ui_value_handler": true,
+    "device_move_recorded": true,
+    "links_follow_moved_node": true,
+    "extra_link_created_via_connect_action": true,
+    "saved_to_disk_with_zero_dirty": true,
+    "reload_equals_saved_every_field": true,
+    "rename_move_and_link_survive_reload": true,
+    "template_file_byte_identical": true,
+    "in_code_sample_unchanged": true,
+    "template_file_matches_in_code_sample": true
+  },
+  "overall": "PASS",
+  "notes": [
+    "T01 的“模板未被覆盖”同时核对：载入时无路径且 dirty=True、磁盘模板哈希前后相同、内嵌样例深比较不变。",
+    "保存／重载比较使用完整 Project.to_dict() 的规范化 JSON；其 SHA-256 与逐字段计数一并留档。",
+    "截图来自真实 Qt 原生窗口；截图仅作可读佐证，判定依据是 checks、哈希和重载 JSON。",
+    "额外链路 link-258d5d0e 是本轮临时副本的编辑操作，不属于教学模板。"
+  ]
+}
