@@ -18,6 +18,16 @@ ROOT = Path(__file__).resolve().parents[1]
 def task_of(case: dict) -> dict:
     """兼容 A 岗 initial_params 与 B 内部 task 两种写法。"""
     raw = case.get("task") or case.get("initial_params") or {}
+    exchange = raw.get("exchange")
+    if exchange is not None:
+        if not isinstance(exchange, list) or not exchange or not isinstance(exchange[0], dict):
+            raise ValueError("exchange 需要非空报文列表")
+        raw = exchange[0]
+        if "reply_to" in raw:
+            raise ValueError("首个报文不能引用尚未交付的请求")
+        return dict(exchange=exchange, src=raw.get("src"), dst=raw.get("dst"),
+                    ttl=raw.get("ttl", 64), header_length=20, df=True,
+                    payload_length=23 if raw.get("protocol") == 6 else 11)
     header = raw.get("header_length", raw.get("ip_header_length", 20))
     return {
         "src": raw.get("src") or raw.get("source_device_id"),
@@ -49,10 +59,10 @@ def load_case(path) -> Tuple[Topology, dict, dict]:
 
 def simulate(case: dict, protocol=None) -> dict:
     topology = Topology.from_dict(case)
-    task = task_of(case)
     try:
+        task = task_of(case)
         task["src"] = resolve_src(topology, task["src"])
-    except (LookupError, ValueError) as exc:
+    except (LookupError, ValueError, TypeError) as exc:
         return {"ok": False, "reason": str(exc), "issues": [], "path": [], "ttl_left": 0, "events": []}
     issues = validate(topology, task)
     errors = [item for item in issues if item.level == "error"]
@@ -60,7 +70,10 @@ def simulate(case: dict, protocol=None) -> dict:
         return {"ok": False, "reason": "配置校验未通过",
                 "issues": [item.to_dict() for item in issues],
                 "path": [], "ttl_left": 0, "events": []}
-    outcome = Scheduler(topology, protocol).run(task)
+    try:
+        outcome = Scheduler(topology, protocol).run(task)
+    except (ValueError, LookupError) as exc:
+        return dict(ok=False, reason=str(exc), path=[], ttl_left=0, events=[], issues=[])
     return {
         "ok": outcome["ok"],
         "reason": outcome["reason"],
@@ -68,6 +81,7 @@ def simulate(case: dict, protocol=None) -> dict:
         "ttl_left": outcome["ttl_left"],
         "events": outcome["events"],
         "snapshots": outcome["snapshots"],
+        **({"packets": outcome["packets"]} if "packets" in outcome else {}),
         "issues": [item.to_dict() for item in issues],
     }
 

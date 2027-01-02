@@ -1,0 +1,382 @@
+{
+  "6": {
+    "packets": [
+      {
+        "packet_id": "P1",
+        "reply_to": null,
+        "delivered": {
+          "ttl": 62,
+          "version": 4,
+          "ihl": 5,
+          "dscp": 0,
+          "ecn": 0,
+          "total_length": 43,
+          "identification": 1,
+          "df": true,
+          "mf": false,
+          "fragment_offset": 0,
+          "protocol": 6,
+          "checksum": 28449,
+          "src_ip": "10.0.0.1",
+          "dst_ip": "192.168.3.2",
+          "src_port": 62001,
+          "dst_port": 443
+        },
+        "ok": true,
+        "path": [
+          "pc1",
+          "s1",
+          "r1",
+          "r2",
+          "s2",
+          "pc2"
+        ],
+        "ttl_left": 62,
+        "reason": "目的主机已收到"
+      },
+      {
+        "packet_id": "P2",
+        "reply_to": null,
+        "delivered": {
+          "ttl": 62,
+          "version": 4,
+          "ihl": 5,
+          "dscp": 0,
+          "ecn": 0,
+          "total_length": 43,
+          "identification": 2,
+          "df": true,
+          "mf": false,
+          "fragment_offset": 0,
+          "protocol": 6,
+          "checksum": 28448,
+          "src_ip": "10.0.0.1",
+          "dst_ip": "192.168.3.2",
+          "src_port": 62002,
+          "dst_port": 443
+        },
+        "ok": true,
+        "path": [
+          "pc3",
+          "s1",
+          "r1",
+          "r2",
+          "s2",
+          "pc2"
+        ],
+        "ttl_left": 62,
+        "reason": "目的主机已收到"
+      },
+      {
+        "packet_id": "P3",
+        "reply_to": "P2",
+        "delivered": {
+          "ttl": 62,
+          "version": 4,
+          "ihl": 5,
+          "dscp": 0,
+          "ecn": 0,
+          "total_length": 43,
+          "identification": 3,
+          "df": true,
+          "mf": false,
+          "fragment_offset": 0,
+          "protocol": 6,
+          "checksum": 46956,
+          "src_ip": "192.168.3.2",
+          "dst_ip": "192.168.1.11",
+          "src_port": 443,
+          "dst_port": 52341
+        },
+        "ok": true,
+        "path": [
+          "pc2",
+          "s2",
+          "r2",
+          "r1",
+          "s1",
+          "pc3"
+        ],
+        "ttl_left": 62,
+        "reason": "目的主机已收到"
+      },
+      {
+        "packet_id": "P4",
+        "reply_to": "P1",
+        "delivered": {
+          "ttl": 62,
+          "version": 4,
+          "ihl": 5,
+          "dscp": 0,
+          "ecn": 0,
+          "total_length": 43,
+          "identification": 4,
+          "df": true,
+          "mf": false,
+          "fragment_offset": 0,
+          "protocol": 6,
+          "checksum": 46956,
+          "src_ip": "192.168.3.2",
+          "dst_ip": "192.168.1.10",
+          "src_port": 443,
+          "dst_port": 52341
+        },
+        "ok": true,
+        "path": [
+          "pc2",
+          "s2",
+          "r2",
+          "r1",
+          "s1",
+          "pc1"
+        ],
+        "ttl_left": 62,
+        "reason": "目的主机已收到"
+      }
+    ],
+    "timeline": [
+      {
+        "seq": 7,
+        "packet_id": "P1",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "NAPT_TRANSLATE",
+        "detail": "新建端口映射",
+        "before": "192.168.1.10:52341",
+        "after": "10.0.0.1:62001",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      },
+      {
+        "seq": 20,
+        "packet_id": "P2",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "NAPT_TRANSLATE",
+        "detail": "新建端口映射",
+        "before": "192.168.1.11:52341",
+        "after": "10.0.0.1:62002",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      },
+      {
+        "seq": 34,
+        "packet_id": "P3",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "NAPT_TRANSLATE",
+        "detail": "按协议和外部端口反查内网主机",
+        "before": "10.0.0.1:62002",
+        "after": "192.168.1.11:52341",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      },
+      {
+        "seq": 47,
+        "packet_id": "P4",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "NAPT_TRANSLATE",
+        "detail": "按协议和外部端口反查内网主机",
+        "before": "10.0.0.1:62001",
+        "after": "192.168.1.10:52341",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      }
+    ]
+  },
+  "17": {
+    "packets": [
+      {
+        "packet_id": "P1",
+        "reply_to": null,
+        "delivered": {
+          "ttl": 62,
+          "version": 4,
+          "ihl": 5,
+          "dscp": 0,
+          "ecn": 0,
+          "total_length": 31,
+          "identification": 1,
+          "df": true,
+          "mf": false,
+          "fragment_offset": 0,
+          "protocol": 17,
+          "checksum": 28450,
+          "src_ip": "10.0.0.1",
+          "dst_ip": "192.168.3.2",
+          "src_port": 62001,
+          "dst_port": 443
+        },
+        "ok": true,
+        "path": [
+          "pc1",
+          "s1",
+          "r1",
+          "r2",
+          "s2",
+          "pc2"
+        ],
+        "ttl_left": 62,
+        "reason": "目的主机已收到"
+      },
+      {
+        "packet_id": "P2",
+        "reply_to": null,
+        "delivered": {
+          "ttl": 62,
+          "version": 4,
+          "ihl": 5,
+          "dscp": 0,
+          "ecn": 0,
+          "total_length": 31,
+          "identification": 2,
+          "df": true,
+          "mf": false,
+          "fragment_offset": 0,
+          "protocol": 17,
+          "checksum": 28449,
+          "src_ip": "10.0.0.1",
+          "dst_ip": "192.168.3.2",
+          "src_port": 62002,
+          "dst_port": 443
+        },
+        "ok": true,
+        "path": [
+          "pc3",
+          "s1",
+          "r1",
+          "r2",
+          "s2",
+          "pc2"
+        ],
+        "ttl_left": 62,
+        "reason": "目的主机已收到"
+      },
+      {
+        "packet_id": "P3",
+        "reply_to": "P2",
+        "delivered": {
+          "ttl": 62,
+          "version": 4,
+          "ihl": 5,
+          "dscp": 0,
+          "ecn": 0,
+          "total_length": 31,
+          "identification": 3,
+          "df": true,
+          "mf": false,
+          "fragment_offset": 0,
+          "protocol": 17,
+          "checksum": 46957,
+          "src_ip": "192.168.3.2",
+          "dst_ip": "192.168.1.11",
+          "src_port": 443,
+          "dst_port": 52341
+        },
+        "ok": true,
+        "path": [
+          "pc2",
+          "s2",
+          "r2",
+          "r1",
+          "s1",
+          "pc3"
+        ],
+        "ttl_left": 62,
+        "reason": "目的主机已收到"
+      },
+      {
+        "packet_id": "P4",
+        "reply_to": "P1",
+        "delivered": {
+          "ttl": 62,
+          "version": 4,
+          "ihl": 5,
+          "dscp": 0,
+          "ecn": 0,
+          "total_length": 31,
+          "identification": 4,
+          "df": true,
+          "mf": false,
+          "fragment_offset": 0,
+          "protocol": 17,
+          "checksum": 46957,
+          "src_ip": "192.168.3.2",
+          "dst_ip": "192.168.1.10",
+          "src_port": 443,
+          "dst_port": 52341
+        },
+        "ok": true,
+        "path": [
+          "pc2",
+          "s2",
+          "r2",
+          "r1",
+          "s1",
+          "pc1"
+        ],
+        "ttl_left": 62,
+        "reason": "目的主机已收到"
+      }
+    ],
+    "timeline": [
+      {
+        "seq": 7,
+        "packet_id": "P1",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "NAPT_TRANSLATE",
+        "detail": "新建端口映射",
+        "before": "192.168.1.10:52341",
+        "after": "10.0.0.1:62001",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      },
+      {
+        "seq": 20,
+        "packet_id": "P2",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "NAPT_TRANSLATE",
+        "detail": "新建端口映射",
+        "before": "192.168.1.11:52341",
+        "after": "10.0.0.1:62002",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      },
+      {
+        "seq": 34,
+        "packet_id": "P3",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "NAPT_TRANSLATE",
+        "detail": "按协议和外部端口反查内网主机",
+        "before": "10.0.0.1:62002",
+        "after": "192.168.1.11:52341",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      },
+      {
+        "seq": 47,
+        "packet_id": "P4",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "NAPT_TRANSLATE",
+        "detail": "按协议和外部端口反查内网主机",
+        "before": "10.0.0.1:62001",
+        "after": "192.168.1.10:52341",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      }
+    ]
+  }
+}

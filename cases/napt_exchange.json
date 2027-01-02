@@ -1,0 +1,493 @@
+{
+  "schema_version": "1.0",
+  "name": "C11 双主机同端口 NAPT 往返",
+  "topology": {
+    "devices": [
+      {
+        "device_id": "pc1",
+        "name": "PC1",
+        "type": "pc",
+        "enabled": true,
+        "gateway": "192.168.1.1",
+        "interfaces": [
+          {
+            "interface_id": "if-pc1-1",
+            "name": "eth0",
+            "mac": "02:00:00:00:00:01",
+            "ip": "192.168.1.10",
+            "prefix_length": 24,
+            "mtu": 1500,
+            "enabled": true
+          }
+        ]
+      },
+      {
+        "device_id": "s1",
+        "name": "S1",
+        "type": "switch",
+        "enabled": true,
+        "interfaces": [
+          {
+            "interface_id": "if-s1-1",
+            "name": "Eth0/1",
+            "mac": "02:00:00:00:00:0B",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s1-2",
+            "name": "Eth0/2",
+            "mac": "02:00:00:00:00:0C",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s1-3",
+            "name": "Eth0/3",
+            "mac": "02:00:00:00:00:0D",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s1-4",
+            "name": "Eth0/4",
+            "mac": "02:00:00:00:00:0E",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s1-5",
+            "name": "Eth0/5",
+            "mac": "02:00:00:00:00:0F",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s1-6",
+            "name": "Eth0/6",
+            "mac": "02:00:00:00:00:10",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s1-7",
+            "name": "Eth0/7",
+            "mac": "02:00:00:00:00:11",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s1-8",
+            "name": "Eth0/8",
+            "mac": "02:00:00:00:00:12",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          }
+        ]
+      },
+      {
+        "device_id": "r1",
+        "name": "R1",
+        "type": "router",
+        "enabled": true,
+        "interfaces": [
+          {
+            "interface_id": "if-r1-1",
+            "name": "G0/0",
+            "mac": "02:00:00:00:01:01",
+            "ip": "192.168.1.1",
+            "prefix_length": 24,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-r1-2",
+            "name": "G0/1",
+            "mac": "02:00:00:00:01:02",
+            "ip": "10.0.0.1",
+            "prefix_length": 30,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-r1-3",
+            "name": "G0/2",
+            "mac": "02:00:00:00:01:03",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-r1-4",
+            "name": "G0/3",
+            "mac": "02:00:00:00:01:04",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          }
+        ],
+        "nat": {
+          "enabled": true,
+          "mode": "napt",
+          "inside_interface_id": "if-r1-1",
+          "outside_interface_id": "if-r1-2",
+          "first_port": 62001,
+          "last_port": 62002
+        }
+      },
+      {
+        "device_id": "r2",
+        "name": "R2",
+        "type": "router",
+        "enabled": true,
+        "interfaces": [
+          {
+            "interface_id": "if-r2-1",
+            "name": "G0/0",
+            "mac": "02:00:00:00:02:01",
+            "ip": "10.0.0.2",
+            "prefix_length": 30,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-r2-2",
+            "name": "G0/1",
+            "mac": "02:00:00:00:02:02",
+            "ip": "192.168.3.1",
+            "prefix_length": 24,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-r2-3",
+            "name": "G0/2",
+            "mac": "02:00:00:00:02:03",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-r2-4",
+            "name": "G0/3",
+            "mac": "02:00:00:00:02:04",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          }
+        ]
+      },
+      {
+        "device_id": "s2",
+        "name": "S2",
+        "type": "switch",
+        "enabled": true,
+        "interfaces": [
+          {
+            "interface_id": "if-s2-1",
+            "name": "Eth0/1",
+            "mac": "02:00:00:00:00:15",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s2-2",
+            "name": "Eth0/2",
+            "mac": "02:00:00:00:00:16",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s2-3",
+            "name": "Eth0/3",
+            "mac": "02:00:00:00:00:17",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s2-4",
+            "name": "Eth0/4",
+            "mac": "02:00:00:00:00:18",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s2-5",
+            "name": "Eth0/5",
+            "mac": "02:00:00:00:00:19",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s2-6",
+            "name": "Eth0/6",
+            "mac": "02:00:00:00:00:1A",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s2-7",
+            "name": "Eth0/7",
+            "mac": "02:00:00:00:00:1B",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          },
+          {
+            "interface_id": "if-s2-8",
+            "name": "Eth0/8",
+            "mac": "02:00:00:00:00:1C",
+            "ip": "",
+            "prefix_length": null,
+            "mtu": 1500,
+            "enabled": true
+          }
+        ]
+      },
+      {
+        "device_id": "pc2",
+        "name": "PC2",
+        "type": "pc",
+        "enabled": true,
+        "gateway": "192.168.3.1",
+        "interfaces": [
+          {
+            "interface_id": "if-pc2-1",
+            "name": "eth0",
+            "mac": "02:00:00:00:00:02",
+            "ip": "192.168.3.2",
+            "prefix_length": 24,
+            "mtu": 1500,
+            "enabled": true
+          }
+        ]
+      },
+      {
+        "device_id": "pc3",
+        "name": "PC3",
+        "type": "pc",
+        "enabled": true,
+        "gateway": "192.168.1.1",
+        "interfaces": [
+          {
+            "interface_id": "if-pc3-1",
+            "name": "eth0",
+            "mac": "02:00:00:00:00:E3",
+            "ip": "192.168.1.11",
+            "prefix_length": 24,
+            "mtu": 1500,
+            "enabled": true
+          }
+        ]
+      }
+    ],
+    "links": [
+      {
+        "link_id": "link-01",
+        "enabled": true,
+        "cost": 1,
+        "endpoints": [
+          {
+            "device_id": "pc1",
+            "interface_id": "if-pc1-1"
+          },
+          {
+            "device_id": "s1",
+            "interface_id": "if-s1-1"
+          }
+        ]
+      },
+      {
+        "link_id": "link-02",
+        "enabled": true,
+        "cost": 1,
+        "endpoints": [
+          {
+            "device_id": "s1",
+            "interface_id": "if-s1-2"
+          },
+          {
+            "device_id": "r1",
+            "interface_id": "if-r1-1"
+          }
+        ]
+      },
+      {
+        "link_id": "link-03",
+        "enabled": true,
+        "cost": 1,
+        "endpoints": [
+          {
+            "device_id": "r1",
+            "interface_id": "if-r1-2"
+          },
+          {
+            "device_id": "r2",
+            "interface_id": "if-r2-1"
+          }
+        ]
+      },
+      {
+        "link_id": "link-04",
+        "enabled": true,
+        "cost": 1,
+        "endpoints": [
+          {
+            "device_id": "r2",
+            "interface_id": "if-r2-2"
+          },
+          {
+            "device_id": "s2",
+            "interface_id": "if-s2-1"
+          }
+        ]
+      },
+      {
+        "link_id": "link-05",
+        "enabled": true,
+        "cost": 1,
+        "endpoints": [
+          {
+            "device_id": "s2",
+            "interface_id": "if-s2-2"
+          },
+          {
+            "device_id": "pc2",
+            "interface_id": "if-pc2-1"
+          }
+        ]
+      },
+      {
+        "link_id": "link-06",
+        "enabled": true,
+        "cost": 1,
+        "endpoints": [
+          {
+            "device_id": "pc3",
+            "interface_id": "if-pc3-1"
+          },
+          {
+            "device_id": "s1",
+            "interface_id": "if-s1-3"
+          }
+        ]
+      }
+    ],
+    "routes": [
+      {
+        "route_id": "route-r1-remote",
+        "device_id": "r1",
+        "destination": "192.168.3.0",
+        "prefix_length": 24,
+        "next_hop": "10.0.0.2",
+        "out_interface_id": "if-r1-2",
+        "source": "static",
+        "administrative_distance": 1,
+        "metric": 1,
+        "enabled": true
+      },
+      {
+        "route_id": "route-r2-remote",
+        "device_id": "r2",
+        "destination": "192.168.1.0",
+        "prefix_length": 24,
+        "next_hop": "10.0.0.1",
+        "out_interface_id": "if-r2-1",
+        "source": "static",
+        "administrative_distance": 1,
+        "metric": 1,
+        "enabled": true
+      }
+    ],
+    "routing_algorithm": "none"
+  },
+  "layout": {
+    "nodes": {
+      "pc1": {
+        "x": 104.0,
+        "y": 76.0
+      },
+      "s1": {
+        "x": 270.0,
+        "y": 76.0
+      },
+      "r1": {
+        "x": 436.0,
+        "y": 76.0
+      },
+      "r2": {
+        "x": 436.0,
+        "y": 292.0
+      },
+      "s2": {
+        "x": 270.0,
+        "y": 292.0
+      },
+      "pc2": {
+        "x": 104.0,
+        "y": 292.0
+      },
+      "pc3": {
+        "x": 104.0,
+        "y": 184.0
+      }
+    }
+  },
+  "initial_params": {
+    "exchange": [
+      {
+        "src": "192.168.1.10",
+        "dst": "192.168.3.2",
+        "protocol": 6,
+        "src_port": 52341,
+        "dst_port": 443
+      },
+      {
+        "src": "192.168.1.11",
+        "dst": "192.168.3.2",
+        "protocol": 6,
+        "src_port": 52341,
+        "dst_port": 443
+      },
+      {
+        "reply_to": "P2"
+      },
+      {
+        "reply_to": "P1"
+      }
+    ]
+  }
+}

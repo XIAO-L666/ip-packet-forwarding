@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import List, Optional
+from copy import deepcopy
 
 from models import Topology
 from .scheduler import Scheduler
@@ -11,7 +12,7 @@ from .scheduler import Scheduler
 class Session:
     def __init__(self, topology: Topology, task: dict, protocol=None) -> None:
         self.topology = topology
-        self.task = dict(task)
+        self.task = deepcopy(task)
         self.scheduler = Scheduler(topology, protocol)
         self.status = "ready"
         self.cursor = 0
@@ -112,6 +113,7 @@ class Session:
 
     def result(self) -> dict:
         result = self._ensure()
-        return {"ok": result["ok"], "reason": result["reason"], "path": result["path"],
+        return {**({"packets": result["packets"]} if "packets" in result else {}),
+                "ok": result["ok"], "reason": result["reason"], "path": result["path"],
                 "ttl_left": result["ttl_left"], "events": result["events"],
                 "total": len(result["events"])}

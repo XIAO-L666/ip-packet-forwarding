@@ -1,0 +1,350 @@
+{
+  "6": {
+    "events": [
+      {
+        "direction": "outbound",
+        "protocol": 6,
+        "before": {
+          "src_ip": "192.168.1.10",
+          "dst_ip": "198.51.100.20",
+          "src_port": 52341,
+          "dst_port": 443,
+          "checksum": 20168,
+          "transport_checksum": 29035
+        },
+        "after": {
+          "src_ip": "203.0.113.5",
+          "dst_ip": "198.51.100.20",
+          "src_port": 62001,
+          "dst_port": 443,
+          "checksum": 54388,
+          "transport_checksum": 53595
+        },
+        "type": "NAPT_TRANSLATE",
+        "reason": "新建端口映射",
+        "mapping_id": "6/203.0.113.5:62001",
+        "seq": 1,
+        "time_ms": 1,
+        "device_id": "r1",
+        "packet_id": "P1",
+        "route_id": null,
+        "detail": "新建端口映射"
+      },
+      {
+        "direction": "outbound",
+        "protocol": 6,
+        "before": {
+          "src_ip": "192.168.1.11",
+          "dst_ip": "198.51.100.20",
+          "src_port": 52341,
+          "dst_port": 443,
+          "checksum": 20167,
+          "transport_checksum": 29034
+        },
+        "after": {
+          "src_ip": "203.0.113.5",
+          "dst_ip": "198.51.100.20",
+          "src_port": 62002,
+          "dst_port": 443,
+          "checksum": 54388,
+          "transport_checksum": 53594
+        },
+        "type": "NAPT_TRANSLATE",
+        "reason": "新建端口映射",
+        "mapping_id": "6/203.0.113.5:62002",
+        "seq": 2,
+        "time_ms": 2,
+        "device_id": "r1",
+        "packet_id": "P2",
+        "route_id": null,
+        "detail": "新建端口映射"
+      },
+      {
+        "direction": "inbound",
+        "protocol": 6,
+        "before": {
+          "src_ip": "198.51.100.20",
+          "dst_ip": "203.0.113.5",
+          "src_port": 443,
+          "dst_port": 62002,
+          "checksum": 54388,
+          "transport_checksum": 53594
+        },
+        "after": {
+          "src_ip": "198.51.100.20",
+          "dst_ip": "192.168.1.11",
+          "src_port": 443,
+          "dst_port": 52341,
+          "checksum": 20167,
+          "transport_checksum": 29034
+        },
+        "type": "NAPT_TRANSLATE",
+        "reason": "按协议和外部端口反查内网主机",
+        "mapping_id": "6/203.0.113.5:62002",
+        "seq": 3,
+        "time_ms": 3,
+        "device_id": "r1",
+        "packet_id": "P3",
+        "route_id": null,
+        "detail": "按协议和外部端口反查内网主机"
+      },
+      {
+        "direction": "inbound",
+        "protocol": 6,
+        "before": {
+          "src_ip": "198.51.100.20",
+          "dst_ip": "203.0.113.5",
+          "src_port": 443,
+          "dst_port": 62001,
+          "checksum": 54388,
+          "transport_checksum": 53595
+        },
+        "after": {
+          "src_ip": "198.51.100.20",
+          "dst_ip": "192.168.1.10",
+          "src_port": 443,
+          "dst_port": 52341,
+          "checksum": 20168,
+          "transport_checksum": 29035
+        },
+        "type": "NAPT_TRANSLATE",
+        "reason": "按协议和外部端口反查内网主机",
+        "mapping_id": "6/203.0.113.5:62001",
+        "seq": 4,
+        "time_ms": 4,
+        "device_id": "r1",
+        "packet_id": "P4",
+        "route_id": null,
+        "detail": "按协议和外部端口反查内网主机"
+      }
+    ],
+    "timeline": [
+      {
+        "seq": 1,
+        "packet_id": "P1",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "新建端口映射",
+        "detail": "新建端口映射",
+        "before": "192.168.1.10:52341",
+        "after": "203.0.113.5:62001",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      },
+      {
+        "seq": 2,
+        "packet_id": "P2",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "新建端口映射",
+        "detail": "新建端口映射",
+        "before": "192.168.1.11:52341",
+        "after": "203.0.113.5:62002",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      },
+      {
+        "seq": 3,
+        "packet_id": "P3",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "按协议和外部端口反查内网主机",
+        "detail": "按协议和外部端口反查内网主机",
+        "before": "203.0.113.5:62002",
+        "after": "192.168.1.11:52341",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      },
+      {
+        "seq": 4,
+        "packet_id": "P4",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "按协议和外部端口反查内网主机",
+        "detail": "按协议和外部端口反查内网主机",
+        "before": "203.0.113.5:62001",
+        "after": "192.168.1.10:52341",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      }
+    ]
+  },
+  "17": {
+    "events": [
+      {
+        "direction": "outbound",
+        "protocol": 17,
+        "before": {
+          "src_ip": "192.168.1.10",
+          "dst_ip": "198.51.100.20",
+          "src_port": 52341,
+          "dst_port": 443,
+          "checksum": 20169,
+          "transport_checksum": 53627
+        },
+        "after": {
+          "src_ip": "203.0.113.5",
+          "dst_ip": "198.51.100.20",
+          "src_port": 62001,
+          "dst_port": 443,
+          "checksum": 54389,
+          "transport_checksum": 12652
+        },
+        "type": "NAPT_TRANSLATE",
+        "reason": "新建端口映射",
+        "mapping_id": "17/203.0.113.5:62001",
+        "seq": 1,
+        "time_ms": 1,
+        "device_id": "r1",
+        "packet_id": "P1",
+        "route_id": null,
+        "detail": "新建端口映射"
+      },
+      {
+        "direction": "outbound",
+        "protocol": 17,
+        "before": {
+          "src_ip": "192.168.1.11",
+          "dst_ip": "198.51.100.20",
+          "src_port": 52341,
+          "dst_port": 443,
+          "checksum": 20168,
+          "transport_checksum": 53626
+        },
+        "after": {
+          "src_ip": "203.0.113.5",
+          "dst_ip": "198.51.100.20",
+          "src_port": 62002,
+          "dst_port": 443,
+          "checksum": 54389,
+          "transport_checksum": 12651
+        },
+        "type": "NAPT_TRANSLATE",
+        "reason": "新建端口映射",
+        "mapping_id": "17/203.0.113.5:62002",
+        "seq": 2,
+        "time_ms": 2,
+        "device_id": "r1",
+        "packet_id": "P2",
+        "route_id": null,
+        "detail": "新建端口映射"
+      },
+      {
+        "direction": "inbound",
+        "protocol": 17,
+        "before": {
+          "src_ip": "198.51.100.20",
+          "dst_ip": "203.0.113.5",
+          "src_port": 443,
+          "dst_port": 62002,
+          "checksum": 54389,
+          "transport_checksum": 12651
+        },
+        "after": {
+          "src_ip": "198.51.100.20",
+          "dst_ip": "192.168.1.11",
+          "src_port": 443,
+          "dst_port": 52341,
+          "checksum": 20168,
+          "transport_checksum": 53626
+        },
+        "type": "NAPT_TRANSLATE",
+        "reason": "按协议和外部端口反查内网主机",
+        "mapping_id": "17/203.0.113.5:62002",
+        "seq": 3,
+        "time_ms": 3,
+        "device_id": "r1",
+        "packet_id": "P3",
+        "route_id": null,
+        "detail": "按协议和外部端口反查内网主机"
+      },
+      {
+        "direction": "inbound",
+        "protocol": 17,
+        "before": {
+          "src_ip": "198.51.100.20",
+          "dst_ip": "203.0.113.5",
+          "src_port": 443,
+          "dst_port": 62001,
+          "checksum": 54389,
+          "transport_checksum": 12652
+        },
+        "after": {
+          "src_ip": "198.51.100.20",
+          "dst_ip": "192.168.1.10",
+          "src_port": 443,
+          "dst_port": 52341,
+          "checksum": 20169,
+          "transport_checksum": 53627
+        },
+        "type": "NAPT_TRANSLATE",
+        "reason": "按协议和外部端口反查内网主机",
+        "mapping_id": "17/203.0.113.5:62001",
+        "seq": 4,
+        "time_ms": 4,
+        "device_id": "r1",
+        "packet_id": "P4",
+        "route_id": null,
+        "detail": "按协议和外部端口反查内网主机"
+      }
+    ],
+    "timeline": [
+      {
+        "seq": 1,
+        "packet_id": "P1",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "新建端口映射",
+        "detail": "新建端口映射",
+        "before": "192.168.1.10:52341",
+        "after": "203.0.113.5:62001",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      },
+      {
+        "seq": 2,
+        "packet_id": "P2",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "新建端口映射",
+        "detail": "新建端口映射",
+        "before": "192.168.1.11:52341",
+        "after": "203.0.113.5:62002",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      },
+      {
+        "seq": 3,
+        "packet_id": "P3",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "按协议和外部端口反查内网主机",
+        "detail": "按协议和外部端口反查内网主机",
+        "before": "203.0.113.5:62002",
+        "after": "192.168.1.11:52341",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      },
+      {
+        "seq": 4,
+        "packet_id": "P4",
+        "short": "r1 NAPT",
+        "node": "r1",
+        "tone": "#DB2777",
+        "title": "按协议和外部端口反查内网主机",
+        "detail": "按协议和外部端口反查内网主机",
+        "before": "203.0.113.5:62001",
+        "after": "192.168.1.10:52341",
+        "evidence": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
+        "type": "NAPT_TRANSLATE"
+      }
+    ]
+  }
+}
