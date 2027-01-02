@@ -1,0 +1,100 @@
+[
+  {
+    "case": "mtu576-df0",
+    "sent": "3992",
+    "received": "3992",
+    "frames": [
+      8,
+      8,
+      8,
+      8,
+      8,
+      8
+    ],
+    "ok": true
+  },
+  {
+    "case": "mtu576-df1",
+    "sent": "EMSGSIZE",
+    "received": "",
+    "frames": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "ok": true
+  },
+  {
+    "case": "mtu1500-df0",
+    "sent": "3992",
+    "received": "3992",
+    "frames": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "ok": true
+  },
+  {
+    "case": "mtu1500-df1",
+    "sent": "EMSGSIZE",
+    "received": "",
+    "frames": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "ok": true
+  },
+  {
+    "case": "mtu9000-df0",
+    "sent": "3992",
+    "received": "3992",
+    "frames": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "ok": true
+  },
+  {
+    "case": "mtu9000-df1",
+    "sent": "3992",
+    "received": "3992",
+    "frames": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "ok": true
+  },
+  {
+    "case": "mtu1500-df0-r1-576",
+    "sent": "3992",
+    "received": "3992",
+    "frames": [
+      3,
+      3,
+      8,
+      8,
+      8,
+      8
+    ],
+    "ok": true
+  }
+]
