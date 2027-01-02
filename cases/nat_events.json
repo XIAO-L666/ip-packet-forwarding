@@ -1,0 +1,44 @@
+{
+  "outbound": {
+    "seq": 11,
+    "time_ms": 11,
+    "type": "NAT_TRANSLATE",
+    "device_id": "r1",
+    "packet_id": "P1",
+    "direction": "outbound",
+    "rule_id": "R1-NAT-1",
+    "before": {
+      "src_ip": "192.168.1.2",
+      "dst_ip": "192.168.3.2",
+      "checksum": 62858
+    },
+    "after": {
+      "src_ip": "10.0.0.1",
+      "dst_ip": "192.168.3.2",
+      "checksum": 44340
+    },
+    "reason": "静态 NAT 改写 src_ip",
+    "route_id": null
+  },
+  "inbound": {
+    "seq": 12,
+    "time_ms": 12,
+    "type": "NAT_TRANSLATE",
+    "device_id": "r1",
+    "packet_id": "P1",
+    "direction": "inbound",
+    "rule_id": "R1-NAT-1",
+    "before": {
+      "src_ip": "192.168.3.2",
+      "dst_ip": "10.0.0.1",
+      "checksum": 44340
+    },
+    "after": {
+      "src_ip": "192.168.3.2",
+      "dst_ip": "192.168.1.2",
+      "checksum": 62858
+    },
+    "reason": "静态 NAT 改写 dst_ip",
+    "route_id": null
+  }
+}

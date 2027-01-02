@@ -1,0 +1,199 @@
+{
+  "r1_forward": {
+    "input": {
+      "packet": {
+        "packet_id": "small",
+        "header": {
+          "version": 4,
+          "ihl": 5,
+          "dscp": 0,
+          "ecn": 0,
+          "total_length": 32,
+          "identification": 1,
+          "df": false,
+          "mf": false,
+          "fragment_offset": 0,
+          "ttl": 64,
+          "protocol": 253,
+          "checksum": 62603,
+          "src_ip": "192.168.1.2",
+          "dst_ip": "192.168.3.2"
+        },
+        "payload_base64": "SGVsbG8sIElQdjQh"
+      },
+      "route": {
+        "route_id": "r1-static-3",
+        "out_interface_id": "R1-G0-1",
+        "next_hop": "10.0.0.2",
+        "mtu": 1500
+      }
+    },
+    "result": {
+      "packets": [
+        {
+          "packet_id": "small",
+          "header": {
+            "version": 4,
+            "ihl": 5,
+            "dscp": 0,
+            "ecn": 0,
+            "total_length": 32,
+            "identification": 1,
+            "df": false,
+            "mf": false,
+            "fragment_offset": 0,
+            "ttl": 63,
+            "protocol": 253,
+            "checksum": 62859,
+            "src_ip": "192.168.1.2",
+            "dst_ip": "192.168.3.2"
+          },
+          "payload_base64": "SGVsbG8sIElQdjQh"
+        }
+      ],
+      "events": [
+        {
+          "type": "ipv4.forward",
+          "device_id": "R1",
+          "packet_id": "small",
+          "route_id": "r1-static-3",
+          "before": {
+            "ttl": 64,
+            "checksum": 62603
+          },
+          "after": {
+            "ttl": 63,
+            "checksum": 62859
+          },
+          "reason": "R1 命中静态路由，32 B 未超过出口 MTU，转发时 TTL 减一并更新首部校验和。"
+        }
+      ]
+    }
+  },
+  "session_excerpt": {
+    "session_id": "demo",
+    "revision": 2,
+    "status": "running",
+    "events": [
+      {
+        "seq": 3,
+        "sim_time_ms": 2,
+        "type": "ipv4.forward",
+        "device_id": "R1",
+        "packet_id": "small",
+        "route_id": "r1-static-3",
+        "before": {
+          "ttl": 64,
+          "checksum": 62603
+        },
+        "after": {
+          "ttl": 63,
+          "checksum": 62859
+        },
+        "reason": "R1 命中静态路由，32 B 未超过出口 MTU，转发时 TTL 减一并更新首部校验和。"
+      }
+    ]
+  },
+  "fragment_task": {
+    "path": "/api/v1/tasks/fragment_packet",
+    "request": {
+      "payload_length": 4000,
+      "header_length": 20,
+      "mtu": 1500,
+      "df": false,
+      "detail": "trace"
+    },
+    "http_status": 200,
+    "response": {
+      "status": "fragmented",
+      "fragments": [
+        {
+          "payload_length": 1480,
+          "total_length": 1500,
+          "fragment_offset": 0,
+          "mf": true
+        },
+        {
+          "payload_length": 1480,
+          "total_length": 1500,
+          "fragment_offset": 185,
+          "mf": true
+        },
+        {
+          "payload_length": 1040,
+          "total_length": 1060,
+          "fragment_offset": 370,
+          "mf": false
+        }
+      ],
+      "events": [
+        {
+          "seq": 1,
+          "sim_time_ms": 0,
+          "type": "ipv4.fragment",
+          "device_id": null,
+          "packet_id": null,
+          "route_id": null,
+          "before": {
+            "total_length": 4020
+          },
+          "after": {
+            "fragment_count": 3
+          },
+          "reason": "4020 B 超过 MTU 1500 B，DF 为 0，允许分片。"
+        }
+      ],
+      "next_cursor": null
+    }
+  },
+  "ttl_expired": {
+    "http_status": 200,
+    "response": {
+      "status": "dropped",
+      "reason": "TTL_EXPIRED",
+      "device_id": "R1",
+      "icmp": {
+        "type": 11,
+        "code": 0
+      }
+    }
+  },
+  "api_errors": [
+    {
+      "http_status": 403,
+      "response": {
+        "error": {
+          "code": "NO_CONTROL",
+          "message": "当前客户端没有控制权"
+        }
+      }
+    },
+    {
+      "http_status": 404,
+      "response": {
+        "error": {
+          "code": "NOT_FOUND",
+          "message": "会话不存在"
+        }
+      }
+    },
+    {
+      "http_status": 409,
+      "response": {
+        "error": {
+          "code": "REVISION_CONFLICT",
+          "message": "预期版本已过期"
+        }
+      }
+    },
+    {
+      "http_status": 422,
+      "response": {
+        "error": {
+          "code": "INVALID_INPUT",
+          "message": "载荷长度不能为负数"
+        }
+      }
+    }
+  ]
+}
