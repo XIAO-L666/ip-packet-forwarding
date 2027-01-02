@@ -18,6 +18,10 @@ SHORT = {
     "ROUTE_SELECT": "选路",
     "FORWARD": "转发",
     "NAT_TRANSLATE": "NAT",
+    "NAPT_TRANSLATE": "NAPT",
+    "NAPT_EXHAUSTED": "端口耗尽",
+    "NAPT_MISS": "无端口映射",
+    "REPLY_SKIPPED": "跳过回包",
     "FRAGMENT_RECEIVED": "收到分片",
     "REASSEMBLED": "重组",
     "DELIVER": "交付",
@@ -39,6 +43,10 @@ TONE = {
     "ROUTE_SELECT": "#0EA5A4",
     "FORWARD": "#2563EB",
     "NAT_TRANSLATE": "#DB2777",
+    "NAPT_TRANSLATE": "#DB2777",
+    "NAPT_EXHAUSTED": "#DC2626",
+    "REPLY_SKIPPED": "#64748B",
+    "NAPT_MISS": "#DC2626",
     "FRAGMENT_RECEIVED": "#7C3AED",
     "REASSEMBLED": "#7C3AED",
     "DELIVER": "#7C3AED",
@@ -59,6 +67,7 @@ EVIDENCE = {
     "ROUTE_SELECT": "胜出条目是前缀最长且管理距离、度量最优的一条。",
     "FORWARD": "下一跳由路由表决定，出接口 MTU 决定是否需要分片。",
     "NAT_TRANSLATE": "静态映射按方向改写源或目的地址，回程按同一映射反查。",
+    "NAPT_TRANSLATE": "出向改写源地址和端口，回程按协议和外部端口还原目的地址和端口。",
     "FRAGMENT_RECEIVED": "中间路由器不重组，只有目的主机缓存分片。",
     "REASSEMBLED": "按标识、偏移与 MF 还原完整载荷，并与源端输入逐字节比对。",
     "DELIVER": "目的地址命中本机接口，报文交回上层。",
@@ -114,9 +123,17 @@ def _pair(event: dict) -> tuple:
     if kind == "REASSEMBLED":
         return "分片收齐", f"恢复 {after.get('total_length', '-')} B"
     if kind == "DELIVER":
+        if "dst_port" in after:
+            return _ttl(before.get("ttl")), f"{after['dst_ip']}:{after['dst_port']}"
         return _ttl(before.get("ttl")), "交付本机"
     if kind == "NAT_TRANSLATE":
-        return str(after.get("src_ip", "-")), str(after.get("dst_ip", "-"))
+        field = "src_ip" if event.get("direction", "outbound") == "outbound" else "dst_ip"
+        return str(before.get(field, "-")), str(after.get(field, "-"))
+    if kind.startswith("NAPT_"):
+        side = "src" if event["direction"] == "outbound" else "dst"
+        def endpoint(fields):
+            return f"{fields[side + '_ip']}:{fields[side + '_port']}" if fields else "未转发"
+        return endpoint(before), endpoint(after)
     return "-", "-"
 
 
@@ -137,6 +154,7 @@ def _row(event: dict, seq: int, header_length: int) -> dict:
         after = f"恢复 {max(total - header_length, 0)} B 载荷"
     return {
         "seq": seq,
+        "packet_id": event.get("packet_id"),
         "short": f"{event['device_id']} {SHORT.get(kind, kind)}",
         "node": event["device_id"],
         "tone": TONE.get(kind, "#64748B"),
@@ -179,7 +197,8 @@ def timeline(events: Iterable[dict], *, mode: str = "coarse",
         if item["packet_id"] not in order:
             order.append(item["packet_id"])
     sub_count = len(order) - 1
-    guard = order[1] if (mode == "coarse" and sub_count >= 1) else None
+    split = any(item["type"] == "FRAGMENT_SPLIT" for item in stream)
+    guard = order[1] if (mode == "coarse" and split and sub_count >= 1) else None
 
     rows: List[dict] = []
     index = 0
@@ -263,6 +282,7 @@ def feed(result: Dict, *, mode: str = "coarse") -> Dict:
     """一次推演的完整界面数据。"""
     events = result.get("events") or []
     return {
+        **({"packets": result["packets"]} if "packets" in result else {}),
         "ok": bool(result.get("ok")),
         "reason": result.get("reason"),
         "path": result.get("path") or [],

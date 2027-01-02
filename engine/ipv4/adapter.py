@@ -27,13 +27,22 @@ class _DatagramRun:
         if not 0 <= length <= 65515 or task.get("header_length", 20) != 20:
             raise ValueError("仅支持 20 B 首部和 0 到 65515 B 载荷")
         self.root = packet_id
+        self.receiver = Reassembler()
+        if "wire" in task:
+            raw = task["wire"]
+            h, self.payload = decode_ipv4(raw)
+            if (h["src_ip"], h["dst_ip"], h["ttl"], h["df"], len(self.payload)) != (
+                task["src"], task["dst"], task["ttl"], task["df"], length
+            ):
+                raise ValueError("数据报与调度参数不一致")
+            self.packets = {packet_id: raw}
+            return
         self.payload = bytes(i % 256 for i in range(length))
         header = dict(version=4, ihl=5, dscp=0, ecn=0, identification=2,
                       df=task.get("df", False), mf=False, fragment_offset=0,
                       ttl=task.get("ttl", 64), protocol=253,
                       src_ip=task["src"], dst_ip=task["dst"])
         self.packets = {packet_id: encode_ipv4(header, self.payload)}
-        self.receiver = Reassembler()
 
     def set_ttl(self, packet_id, ttl):
         # B 已完成递减，此处只同步绝对值与校验和。

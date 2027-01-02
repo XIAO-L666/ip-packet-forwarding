@@ -1,14 +1,16 @@
-"""单包调度器：逐跳执行、交换机二层转发、TTL 只减一次、分片由协议模块回调。"""
+"""单包与顺序报文调度。每轮独立维护地址映射、事件和快照。"""
 
 from __future__ import annotations
 
 from typing import List, Optional, Tuple
 from base64 import b64encode
+from struct import unpack_from
 
 from engine.routing.graph import switch_port_towards
 from engine.routing.routing import lookup
 from models import Device, Interface, Topology
-from engine.ipv4 import StaticNAT, build_icmp_error, decode_ipv4, encode_ipv4
+from engine.ipv4 import NAPT, Ipv4Fragmenter, StaticNAT, build_icmp_error, decode_ipv4, encode_ipv4
+from engine.ipv4.napt import transport_packet
 
 
 class Scheduler:
@@ -30,6 +32,61 @@ class Scheduler:
         self.events, self.snapshots = [], []
         self.path, self.reason, self.ttl_left = [], "", 0
         self._clock, self._packet_index = 0, 0
+        self._nat = {}
+        if "exchange" in task:
+            return self._exchange(task["exchange"])
+        return self._single(task)
+
+    def _exchange(self, steps):
+        """每次运行重建映射。回复从先前实际交付的报文取反向端点。"""
+        results, delivered = [], {}
+        for step in steps:
+            if not isinstance(step, dict):
+                raise ValueError("exchange 条目须为对象")
+            ttl = step.get("ttl", 64)
+            if type(ttl) is not int or not 1 <= ttl <= 255:
+                raise ValueError("TTL 必须为 1 到 255 的整数")
+            ref = step.get("reply_to")
+            if ref is not None:
+                if not isinstance(ref, str) or ref not in delivered:
+                    raise ValueError("reply_to 只能引用之前的报文 ID")
+                if delivered[ref] is None:
+                    pid = self._next_packet_id()
+                    self.path, self._ttl, self._device_id = [], 0, "scheduler"
+                    self._emit("REPLY_SKIPPED", pid, reply_to=ref, reason="原请求未交付")
+                    results.append(dict(packet_id=pid, ok=False, path=[], ttl_left=0, delivered=None,
+                                        reason="原请求未交付", reply_to=ref))
+                    delivered[pid] = None
+                    continue
+                previous = delivered[ref]
+                src, dst = previous["dst_ip"], previous["src_ip"]
+                sport, dport = previous["dst_port"], previous["src_port"]
+                proto = previous["protocol"]
+            else:
+                src, dst = step.get("src"), step.get("dst")
+                sport, dport = step.get("src_port"), step.get("dst_port")
+                proto = step.get("protocol")
+                if not all(isinstance(ip, str) for ip in (src, dst)):
+                    raise ValueError("请求须指定 src 和 dst IPv4 地址")
+                if any(type(p) is not int or not 1 <= p <= 65535 for p in (sport, dport)):
+                    raise ValueError("端口必须为 1 到 65535 的整数")
+            if type(proto) is not int or proto not in (6, 17):
+                raise ValueError("exchange 仅支持 TCP 6 或 UDP 17")
+            raw = transport_packet(src, dst, sport, dport, proto, ttl=ttl,
+                                   identification=(self._packet_index + 1) % 65536)
+            result = self._single(dict(src=src, dst=dst, ttl=ttl, df=True, wire=raw,
+                                       payload_length=len(raw)-20, reply_to=ref))
+            pid = f"P{self._packet_index}"
+            delivered[pid] = self.events[-1]["after"] if result["ok"] else None
+            results.append(dict(packet_id=pid, reply_to=ref, delivered=delivered[pid],
+                                **{k: result[k] for k in ("ok","path","ttl_left","reason")}))
+        count = sum(p["ok"] for p in results)
+        return dict(ok=count == len(results), reason=f"已交付 {count}/{len(results)} 个报文",
+                    packets=results, path=results[-1]["path"], ttl_left=results[-1]["ttl_left"],
+                    events=self.events, snapshots=self.snapshots)
+
+    def _single(self, task):
+        self.reason = ""
 
         src = str(task["src"])
         dst = str(task["dst"])
@@ -41,25 +98,35 @@ class Scheduler:
         device, interface = self.topology.locate(src)
         packet_id = self._next_packet_id()
         factory = getattr(self.protocol, "new_run", None)
+        if "wire" in task and not factory:
+            factory = Ipv4Fragmenter().new_run
         self._datagram = factory(task, packet_id) if factory else None
-        self._nat = {}
         if self._datagram:
             for node in self.topology.devices.values():
                 config = node.nat
-                if config.get("enabled") and config.get("mode") == "static":
-                    inside = config["inside_interface_id"]
-                    outside = config["outside_interface_id"]
+                if node.device_id in self._nat:
+                    continue
+                if config.get("enabled") and config.get("mode") in ("static", "napt"):
+                    inside = config.get("inside_interface_id")
+                    outside = config.get("outside_interface_id")
                     ports = {i.interface_id for i in node.l3_interfaces()}
                     if inside == outside or not {inside, outside} <= ports:
-                        raise ValueError("静态 NAT 需要两个不同的有效三层接口")
-                    self._nat[node.device_id] = StaticNAT(config["rules"])
+                        raise ValueError("NAT 需要两个不同的有效三层接口")
+                    if config["mode"] == "napt":
+                        if "wire" not in task:
+                            raise ValueError("NAPT 案例须使用 exchange 传入 TCP/UDP 报文")
+                        self._nat[node.device_id] = NAPT(str(node.interface(outside).address),
+                                                        config.get("first_port", 62001),
+                                                        config.get("last_port", 65535))
+                    else:
+                        self._nat[node.device_id] = StaticNAT(config["rules"])
         if self._datagram:
             self._datagram.receiver.on_timeout = self._timeout_error
         size = header + payload
         self.path = [device.device_id]
         self.ttl_left = ttl
         self._device_id, self._ttl = device.device_id, ttl
-        self._emit("START", packet_id, before={},
+        self._emit("START", packet_id, before={}, reply_to=task.get("reply_to"),
                    after={"ttl": ttl, "total_length": size, "dst": dst},
                    reason="源端封装后发出",
                    detail=f"{device.device_id} 从 {interface.name} 发出，目的 {dst}，总长 {size} B，TTL {ttl}")
@@ -90,8 +157,11 @@ class Scheduler:
 
     def _translate(self, device, packet_id, direction):
         raw, event = self._nat[device.device_id].translate(self._datagram.packets[packet_id], direction)
-        self._datagram.packets[packet_id] = raw
         self._emit(event.pop("type"), packet_id, **event)
+        if raw is None:
+            self.reason, self.ttl_left = event["reason"], self._ttl
+            return None
+        self._datagram.packets[packet_id] = raw
         return event["after"]["dst_ip"]
 
     def _walk(self, device: Device, dst: str, packet_id: str, ttl: int,
@@ -100,7 +170,11 @@ class Scheduler:
 
         # 回程必须先反查映射，否则外侧接口地址会被判为本机交付。
         if device.device_id in self._nat and ingress == device.nat["outside_interface_id"]:
-            dst = self._translate(device, packet_id, "inbound")
+            table = self._nat[device.device_id]
+            if not isinstance(table, NAPT) or dst == table.outside_ip:
+                dst = self._translate(device, packet_id, "inbound")
+                if dst is None:
+                    return False
 
         owner = device.interface_holding(dst)
         if owner is not None:
@@ -116,7 +190,13 @@ class Scheduler:
                 self._ttl = ttl
                 self._emit("REASSEMBLED", packet_id, after=complete,
                            reason="载荷完整且与源端逐字节一致")
-            self._emit("DELIVER", packet_id, before={"ttl": ttl}, after={"ttl": ttl},
+            received = {"ttl": ttl}
+            if self._datagram and packet_id in self._datagram.packets:
+                h, segment = decode_ipv4(self._datagram.packets[packet_id])
+                if h["protocol"] in (6, 17):
+                    src_port, dst_port = unpack_from("!HH", segment)
+                    received.update(h, src_port=src_port, dst_port=dst_port)
+            self._emit("DELIVER", packet_id, before={"ttl": ttl}, after=received,
                        reason="目的地址是本机接口",
                        detail=f"{dst} 是 {device.device_id} 的 {owner.name}，报文交付本机")
             self.reason, self.ttl_left = "目的主机已收到", ttl
@@ -190,7 +270,8 @@ class Scheduler:
 
         if (device.device_id in self._nat and ingress == device.nat["inside_interface_id"]
                 and egress.interface_id == device.nat["outside_interface_id"]):
-            self._translate(device, packet_id, "outbound")
+            if self._translate(device, packet_id, "outbound") is None:
+                return False
 
         if size > egress.mtu:
             return self._split(device, egress, dst, next_interface.mac,
