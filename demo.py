@@ -74,6 +74,9 @@ print(f"\n结论：{decision.summary()}")
 
 line("案例一览")
 for path in sorted((ROOT / "cases").glob("*.json")):
-    result = simulate(load(path), protocol=Ipv4Fragmenter())
+    data = load(path)
+    if "topology" not in data:
+        continue
+    result = simulate(data, protocol=Ipv4Fragmenter())
     state = "送达" if result["ok"] else result["reason"]
     print(f"{path.name:<28}TTL {result.get('ttl_left', 0):<4}{state}")
